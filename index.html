@@ -898,6 +898,9 @@ function throwDart(d){
     if(t.sp.length){const wm=t.sp.includes('Waschmaschine'),bad=SPECIALS.some(x=>x.bad&&t.sp.includes(x.name));toast(t.sp.join(' + ')+'!',r.P[t.p].name,bad)}
     else if(t.bust)toast('Überworfen',r.P[t.p].name+' bleibt auf '+c.sc[t.p]);}
   announce(r,before,g);
+  /* Leg gewonnen, aber Satz noch offen: ohne Statistik-Fenster direkt ins nächste Leg */
+  if(c.winner>=0&&!c.setWon&&r.champ<0){const t=c.turns[c.turns.length-1],w=r.P[c.winner];
+    g.legList.push([]);if(!t.sp.length)toast('Leg an '+w.name,'Checkout '+t.pts+' · Legs im Satz '+r.P.map(p=>p.legsSet).join(' : '))}
   if(r.champ>=0&&!g.savedId){
     const id=uid();g.savedId=id;
     addMatch(id,{at:Date.now(),start:g.start,dout:g.dout,setsToWin:g.setsToWin,legsPerSet:g.legsPerSet,winner:r.P[r.champ].id,
