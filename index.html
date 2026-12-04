@@ -532,7 +532,7 @@ function renderSetup(el){
     </fieldset>
     <fieldset><legend>Spielmodus</legend><div class="seg">${segBtn('mode','x01','501 / X01')}${segBtn('mode','atc','Around the Clock')}${segBtn('mode','ziel','Zielfelder-Training')}</div></fieldset>
     ${su.mode==='ziel'?`<fieldset><legend>Zielfelder-Training</legend><div class="seg">${segBtn('bull',true,'mit Bull')}${segBtn('bull',false,'ohne Bull')}</div>
-      <p class="note">Die App gibt ${ZN} Felder vor, gemischt aus Single, Double und Triple. Jeder wirft auf dieselben Felder, immer 3 Pfeile pro Aufnahme. Nur genau das vorgegebene Feld zählt: Single 1 Punkt, Double 2, Triple 3, Single Bull 2, Bullseye 3. Geht auch allein.</p></fieldset>`:su.mode==='atc'?`<fieldset><legend>Around the Clock</legend><div class="seg">${segBtn('bull',true,'1 bis 20 + Bull')}${segBtn('bull',false,'1 bis 20')}</div>
+      <p class="note">Die App gibt ${ZN} Felder vor, gemischt aus Single, Double und Triple. Jeder wirft auf dieselben Felder und hat pro Feld 3 Versuche. Wer trifft, ist sofort fertig und der Nächste ist dran. Nur genau das vorgegebene Feld zählt: Single 1 Punkt, Double 2, Triple 3, Single Bull 2, Bullseye 3. Geht auch allein.</p></fieldset>`:su.mode==='atc'?`<fieldset><legend>Around the Clock</legend><div class="seg">${segBtn('bull',true,'1 bis 20 + Bull')}${segBtn('bull',false,'1 bis 20')}</div>
       <p class="note">Jeder trifft die Zahlen der Reihe nach, Single, Double und Triple zählen gleich. Wer zuerst durch ist, gewinnt.</p></fieldset>`:`
     <div class="two">
       <fieldset><legend>Sätze zum Sieg</legend><div class="seg">${[1,2,3,4,5].map(n=>segBtn('sets',n,n)).join('')}</div></fieldset>
@@ -619,7 +619,7 @@ function cleanMatch(x){return{at:N(x.at),start:N(x.start)||501,dout:!!x.dout,set
   players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),sets:N(p.sets),legs:N(p.legs),darts:N(p.darts),points:N(p.points),high:N(p.high),best:N(p.best),sp:spClean(p.sp),
     f9p:N(p.f9p),f9d:N(p.f9d),att:N(p.att),t100:N(p.t100),t140:N(p.t140),minDarts:N(p.minDarts),bestLeg:N(p.bestLeg),legAvgs:(p.legAvgs||[]).slice(0,60).map(l=>({s:N(l.s),l:N(l.l),pts:N(l.pts),d:N(l.d),w:!!l.w}))}))}}
 const catClean=c=>{const r={};['s','d','t','b'].forEach(k=>{const v=c&&c[k];r[k]=[N(v&&v[0]),N(v&&v[1])]});return r};
-function cleanZiel(x){return{at:N(x.at),bull:!!x.bull,n:N(x.n)||20,winner:ID(x.winner),players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),pts:N(p.pts),hits:N(p.hits),darts:N(p.darts),cat:catClean(p.cat)}))}}
+function cleanZiel(x){return{at:N(x.at),bull:!!x.bull,n:N(x.n)||20,winner:ID(x.winner),players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),pts:N(p.pts),hits:N(p.hits),darts:N(p.darts),first:N(p.first),cat:catClean(p.cat)}))}}
 function cleanAtc(x){return{at:N(x.at),bull:!!x.bull,winner:ID(x.winner),players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),darts:N(p.darts),hits:N(p.hits),reached:N(p.reached),total:N(p.total)}))}}
 async function importData(file){
   let d;try{d=JSON.parse(await file.text())}catch(e){store.err='Die Datei ist keine gültige Sicherung.';render();return}
@@ -710,8 +710,8 @@ function renderStats(el){
       <div><button class="x ${S.confirm==='a'+x.id?'warn':''}" data-dela="${x.id}">${S.confirm==='a'+x.id?'Wirklich löschen?':'Spiel löschen'}</button></div>
     </div>`).join('')}
     ${store.ziel.map(x=>`<div class="match">
-      <div class="h"><span>${fmt(x.at)}</span><span>Zielfelder-Training · ${x.n||20} Pfeile</span></div>
-      ${(x.players||[]).map(p=>`<div class="mr ${x.winner===p.id?'win':''}"><span class="nm">${esc(p.name)}</span><span class="a">${p.hits} / ${p.darts} Treffer</span><span class="s">${p.pts} P.</span></div>`).join('')}
+      <div class="h"><span>${fmt(x.at)}</span><span>Zielfelder-Training · ${x.n||20} Felder</span></div>
+      ${(x.players||[]).map(p=>`<div class="mr ${x.winner===p.id?'win':''}"><span class="nm">${esc(p.name)}</span><span class="a">${p.hits} / ${x.n||20} Felder · ${p.darts} Pf.</span><span class="s">${p.pts} P.</span></div>`).join('')}
       <div><button class="x ${S.confirm==='z'+x.id?'warn':''}" data-delz="${x.id}">${S.confirm==='z'+x.id?'Wirklich löschen?':'Training löschen'}</button></div>
     </div>`).join('')}</div>`;
   }
@@ -920,55 +920,56 @@ const zShort=t=>t.s===25?(t.m===2?'Bull':'25'):(t.m===3?'T':t.m===2?'D':'S')+t.s
 const zLong=t=>t.s===25?(t.m===2?'Bullseye':'Single Bull'):(t.m===3?'Triple ':t.m===2?'Double ':'Single ')+t.s;
 const zCat=t=>t.s===25?'b':t.m===3?'t':t.m===2?'d':'s';
 function replayZiel(g){
+  /* Pro Feld hat jeder bis zu 3 Pfeile; beim ersten Treffer ist das Feld erledigt und der Nächste ist dran */
   const n=g.players.length,T=g.targets;
-  const P=g.players.map(pl=>({id:pl.id,name:pl.name,darts:0,hits:0,pts:0,cat:{s:[0,0],d:[0,0],t:[0,0],b:[0,0]}}));
+  const P=g.players.map(pl=>({id:pl.id,name:pl.name,r:0,darts:0,hits:0,pts:0,first:0,cat:{s:[0,0],d:[0,0],t:[0,0],b:[0,0]}}));
   let p=0,turn=[];const turns=[];
-  for(const d of g.throws){const pl=P[p];if(pl.darts>=T.length)break;
-    const t=T[pl.darts],hit=d.s===t.s&&d.m===t.m,c=pl.cat[zCat(t)];
-    pl.darts++;c[1]++;if(hit){pl.hits++;c[0]++;pl.pts+=ZVAL(t)}turn.push({...d,hit,t});
-    if(turn.length===3||pl.darts>=T.length){turns.push({p,darts:turn});turn=[];p=(p+1)%n}}
-  const done=P.every(x=>x.darts>=T.length);let best=-1,win=[];
-  if(done)P.forEach((x,i)=>{if(x.pts>best){best=x.pts;win=[i]}else if(x.pts===best)win.push(i)});
-  const k=P[p].darts,vis=T.slice(k-turn.length,Math.min(T.length,k-turn.length+3));
-  return {P,T,cur:{p,turn,turns,done,win,vis}};
+  for(const d of g.throws){const pl=P[p];if(pl.r>=T.length)break;
+    const t=T[pl.r],hit=d.s===t.s&&d.m===t.m;
+    pl.darts++;turn.push({...d,hit,t});
+    if(hit||turn.length===3){const c=pl.cat[zCat(t)];c[1]++;if(hit){pl.hits++;c[0]++;pl.pts+=ZVAL(t);if(turn.length===1)pl.first++}
+      turns.push({p,t,hit,darts:turn});turn=[];pl.r++;p=(p+1)%n}}
+  const done=P.every(x=>x.r>=T.length);let win=[];
+  if(done){const better=(a,b)=>a.pts!==b.pts?a.pts>b.pts:a.darts<b.darts;
+    P.forEach((x,i)=>{if(!win.length||better(x,P[win[0]]))win=[i];else if(x.pts===P[win[0]].pts&&x.darts===P[win[0]].darts)win.push(i)})}
+  return {P,T,cur:{p,turn,turns,done,win}};
 }
 function renderZiel(){
   const g=S.g,{P,T,cur}=replayZiel(g),done=cur.done,last=cur.turns[cur.turns.length-1];
-  const me=P[cur.p],tgt=done?null:T[me.darts],max=T.reduce((a,t)=>a+ZVAL(t),0);
+  const me=P[cur.p],tgt=done?null:T[me.r],max=T.reduce((a,t)=>a+ZVAL(t),0);
   const canUndo=g.throws.length>0;
   const q=(c)=>c[1]?Math.round(c[0]/c[1]*100)+'%':'–';
   app.innerHTML=`
   <div class="top game"><div class="brand"><h1>Dartzähler Keller Buchleiten</h1><small>© created by Anzi</small></div>
-    <span class="info">Zielfelder-Training<br>${T.length} Pfeile</span>
+    <span class="info">Zielfelder-Training<br>${T.length} Felder · 3 Versuche</span>
     <button class="ghost" id="voice">${voiceLabel()}</button><button class="ghost" id="menu">Menü</button>
     <button class="ghost ${S.confirm==='quit'?'warn':''}" id="quit">${S.confirm==='quit'?'Wirklich?':'Ende'}</button></div>
   ${done?'':`<div class="banner" style="--pc:${colorOf(me.id)}"><div class="bn"><i></i>${esc(me.name)}</div><div class="bs num">${zShort(tgt)}</div>
-    <div class="bc">Ziel: <b>${zLong(tgt)}</b> · Pfeil ${me.darts+1} von ${T.length}</div></div>`}
+    <div class="bc">Feld ${me.r+1} von ${T.length} · <b>Versuch ${cur.turn.length+1} von 3</b></div></div>`}
   <div class="players ${P.length>2?'many':''}">${P.map((p,i)=>`<div class="pc ${i===cur.p&&!done?'on':''}" style="--pc:${colorOf(p.id)}">
       <div class="nm"><i></i>${esc(p.name)}</div>
       <div class="sc num">${p.pts}</div>
-      <div class="prog"><b style="width:${p.darts/T.length*100}%"></b></div>
-      <div class="meta"><span>Punkte</span><span>${p.hits} von ${p.darts} getroffen</span><span>Pfeil ${Math.min(p.darts+1,T.length)}/${T.length}</span></div>
+      <div class="prog"><b style="width:${p.r/T.length*100}%"></b></div>
+      <div class="meta"><span>Punkte</span><span>${p.hits} von ${p.r} Feldern</span><span>${p.darts} Pfeile</span></div>
     </div>`).join('')}</div>
   ${done?'':`<div class="ztgt"><span>Ziel</span><b class="num">${zLong(tgt)}</b><em>${ZVAL(tgt)} ${ZVAL(tgt)===1?'Punkt':'Punkte'}</em></div>`}
-  <div class="turn">${[0,1,2].map(i=>{const t=cur.vis[i],d=cur.turn[i];if(!t)return '<div class="slot zs empty"></div>';
-      return `<div class="slot num zs ${d?'f '+(d.hit?'d':'t'):''} ${!d&&i===cur.turn.length&&!done?'cur':''}"><small>${zShort(t)}</small>${d?lab(d)+(d.hit?' ✓':' ✗'):'–'}</div>`}).join('')}
-    <div class="sum"><span class="num">${cur.turn.filter(d=>d.hit).length}</span>Treffer</div></div>
-  <div class="hint">${done?'':`${esc(me.name)} wirft auf <span class="co">${zLong(tgt)}</span> · Pfeil ${me.darts+1} von ${T.length}`}</div>
-  <div class="live"><h4>Letzte Aufnahmen</h4><div class="lrows">${cur.turns.slice(-8).reverse().map(t=>`<div class="lr" style="--pc:${colorOf(P[t.p].id)}"><i></i><b>${esc(P[t.p].name)}</b><span>${t.darts.map(d=>zShort(d.t)+(d.hit?' ✓':' ✗')).join(' · ')}</span><em>${t.darts.filter(d=>d.hit).length} Treffer</em></div>`).join('')||'<div class="note">Noch keine Aufnahme.</div>'}</div></div>
+  <div class="turn">${[0,1,2].map(i=>{const d=cur.turn[i];
+      return `<div class="slot num zs ${d?'f '+(d.hit?'d':'t'):''} ${!d&&i===cur.turn.length&&!done?'cur':''}"><small>${i+1}. Versuch</small>${d?lab(d)+(d.hit?' ✓':' ✗'):'–'}</div>`}).join('')}
+    <div class="sum"><span class="num">${done?'–':3-cur.turn.length}</span>übrig</div></div>
+  <div class="hint">${done?'':`${esc(me.name)} wirft auf <span class="co">${zLong(tgt)}</span> · Feld ${me.r+1} von ${T.length} · Versuch ${cur.turn.length+1} von 3`}</div>
+  <div class="live"><h4>Letzte Aufnahmen</h4><div class="lrows">${cur.turns.slice(-8).reverse().map(t=>`<div class="lr" style="--pc:${colorOf(P[t.p].id)}"><i></i><b>${esc(P[t.p].name)}</b><span>${zShort(t.t)}: ${t.darts.map(lab).join(' · ')}</span><em>${t.hit?'✓ im '+t.darts.length+'.':'✗ verfehlt'}</em></div>`).join('')||'<div class="note">Noch keine Aufnahme.</div>'}</div></div>
   ${inputHTML(cur.turn,cur.turn.length?cur.turn:(last&&!done?last.darts:[]),canUndo,colorOf(P[cur.turn.length?cur.p:(last?last.p:cur.p)].id))}
   ${done?`<div class="over"><div class="card">
     <h2>${P.length===1?'Training geschafft!':cur.win.length>1?'Unentschieden!':esc(P[cur.win[0]].name)+' gewinnt das Training!'}</h2>
-    <p>${P.length===1?esc(P[0].name)+' holt '+P[0].pts+' von '+max+' Punkten.':'Bestwert: '+P[cur.win[0]].pts+' von '+max+' möglichen Punkten.'}</p>
-    <div class="scroll"><table><thead><tr><th>Spieler</th><th>Punkte</th><th>Treffer</th><th>Single</th><th>Double</th><th>Triple</th>${T.some(t=>t.s===25)?'<th>Bull</th>':''}</tr></thead><tbody>
-    ${P.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.pts}</td><td>${p.hits} / ${p.darts}</td><td>${q(p.cat.s)}</td><td>${q(p.cat.d)}</td><td>${q(p.cat.t)}</td>${T.some(t=>t.s===25)?`<td>${q(p.cat.b)}</td>`:''}</tr>`).join('')}</tbody></table></div>
-    <p class="note" style="margin-top:12px">Punkte je Treffer: Single 1, Double 2, Triple 3, Single Bull 2, Bullseye 3. ${g.savedId?'In der Statistik gespeichert.':'Wird gespeichert …'}</p>
+    <p>${P.length===1?esc(P[0].name)+' holt '+P[0].pts+' von '+max+' Punkten.':'Bestwert: '+P[cur.win[0]].pts+' von '+max+' möglichen Punkten'+(P.filter(x=>x.pts===P[cur.win[0]].pts).length>1&&cur.win.length===1?', bei Punktgleichheit gewinnt, wer weniger Pfeile gebraucht hat.':'.')}</p>
+    <div class="scroll"><table><thead><tr><th>Spieler</th><th>Punkte</th><th>Felder</th><th>Pfeile</th><th>1. Pfeil</th><th>Single</th><th>Double</th><th>Triple</th>${T.some(t=>t.s===25)?'<th>Bull</th>':''}</tr></thead><tbody>
+    ${P.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.pts}</td><td>${p.hits} / ${T.length}</td><td>${p.darts}</td><td>${p.first}</td><td>${q(p.cat.s)}</td><td>${q(p.cat.d)}</td><td>${q(p.cat.t)}</td>${T.some(t=>t.s===25)?`<td>${q(p.cat.b)}</td>`:''}</tr>`).join('')}</tbody></table></div>
+    <p class="note" style="margin-top:12px">Punkte je getroffenem Feld: Single 1, Double 2, Triple 3, Single Bull 2, Bullseye 3. Bei Gleichstand gewinnt, wer weniger Pfeile gebraucht hat. ${g.savedId?'In der Statistik gespeichert.':'Wird gespeichert …'}</p>
     <div class="btns"><button class="ghost" id="undo2">↶ Letzten Pfeil zurück</button><button class="ghost" id="setupBtn">Neues Spiel</button><button class="ghost" id="same">Gleiche Felder nochmal</button><button class="main" id="rematch">Neue Felder</button></div>
   </div></div>`:''}`;
   if(tgt){app.querySelectorAll(`#board [data-bs="${tgt.s}"][data-bm="${tgt.m}"]`).forEach(e=>e.classList.add('tg'));
     if(S.input==='keys')app.querySelectorAll(`.keys [data-s="${tgt.s}"]`).forEach(e=>e.classList.add('tg'))}
-  /* "Rest 0" darf nur die Pfeile der aktuellen Aufnahme füllen (letzte Aufnahme hat nur 2) */
-  bindInput(3-cur.vis.length+cur.turn.length,throwZiel,()=>{g.throws.pop();S.mod=1;if(g.savedId&&!replayZiel(g).cur.done){delZiel(g.savedId);g.savedId=null}render()});
+  bindInput(cur.turn.length,throwZiel,()=>{g.throws.pop();S.mod=1;if(g.savedId&&!replayZiel(g).cur.done){delZiel(g.savedId);g.savedId=null}render()});
   on('rematch',()=>{S.g={...g,targets:genTargets(g.bull),throws:[],savedId:null};render()});
   on('same',()=>{S.g={...g,throws:[],savedId:null};render()});
   on('setupBtn',()=>{S.g=null;S.tab='spiel';render()});
@@ -982,7 +983,7 @@ function throwZiel(d){
     speak(r.P.length===1?(S.voice==='de'?`Training beendet. ${w[0].pts} Punkte.`:`Training complete. ${w[0].pts} points.`)
       :w.length>1?(S.voice==='de'?'Unentschieden!':'It\'s a tie!'):(S.voice==='de'?`${w[0].name} gewinnt mit ${w[0].pts} Punkten.`:`${w[0].name} wins with ${w[0].pts} points.`));
     addZiel(id,{at:Date.now(),bull:!!g.bull,n:r.T.length,winner:r.P.length>1&&w.length===1?w[0].id:'',
-      players:r.P.map(p=>({id:p.id,name:p.name,pts:p.pts,hits:p.hits,darts:p.darts,cat:p.cat}))})}
+      players:r.P.map(p=>({id:p.id,name:p.name,pts:p.pts,hits:p.hits,darts:p.darts,first:p.first,cat:p.cat}))})}
 }
 
 function throwDart(d){
