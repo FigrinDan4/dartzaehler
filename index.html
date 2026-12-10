@@ -87,6 +87,7 @@ button:disabled{cursor:default}
 @keyframes pin{from{r:9;opacity:.2}}
 @media(prefers-reduced-motion:reduce){.mk.new circle{animation:none}}
 .brow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mod.wmb{grid-column:1/-1;background:color-mix(in srgb,var(--gold) 18%,var(--panel));border-color:color-mix(in srgb,var(--gold) 55%,var(--line));font-weight:700}.mod.wmb small{color:var(--mute);font-weight:500;margin-left:6px}.mods .mod.wmb{flex-basis:100%}
 .mod{border-radius:12px;min-height:50px;font-weight:600;background:var(--panel);border:2px solid var(--line)}
 .mod.d.sel{background:var(--green);border-color:var(--green);color:#fff}
 .mod.t.sel{background:var(--red);border-color:var(--red);color:#fff}
@@ -279,6 +280,7 @@ const SPECIALS=[
    test:t=>t.darts.length===3&&t.pts!==180&&t.darts[0].s>0&&t.darts.every(d=>d.s===t.darts[0].s&&d.m===t.darts[0].m)},
   {id:'mad',name:'Madhouse',desc:'Checkout auf Double 1',test:t=>t.co&&t.darts[t.darts.length-1].s===1&&t.darts[t.darts.length-1].m===2},
   {id:'bull',name:'Bull-Finish',desc:'Checkout auf das Bullseye',test:t=>t.co&&t.darts[t.darts.length-1].s===25&&t.darts[t.darts.length-1].m===2},
+  {id:'chrisi',name:'Chrisi Special',desc:'Triple 12, jeder Pfeil zählt einzeln',test:t=>t.darts.filter(d=>d.s===12&&d.m===3).length},
   {id:'null',name:'Nullrunde',desc:'Drei Pfeile und null Punkte, ohne Überwerfen',bad:true,test:t=>t.darts.length===3&&!t.bust&&t.pts===0},
 ];
 
@@ -345,11 +347,11 @@ function replay(g){
     const sc=Array(n).fill(g.start);let p=li%n,turn=[],tStart=g.start,winner=-1;const turns=[];
     const L=P.map(()=>({pts:0,darts:0,nt:0}));
     const end=(bust,co)=>{
-      const t={p,darts:turn,bust,co,pts:bust?0:tStart-sc[p],sp:[]};
+      const t={p,darts:turn,bust,co,pts:bust?0:tStart-sc[p],from:tStart,sp:[]};
       const pl=P[p],l=L[p];pl.darts+=turn.length;pl.points+=t.pts;pl.high=Math.max(pl.high,t.pts);if(co)pl.best=Math.max(pl.best,t.pts);
       if(l.nt<3){pl.f9p+=t.pts;pl.f9d+=turn.length}l.nt++;l.pts+=t.pts;l.darts+=turn.length;
       if(t.pts>=140&&t.pts<180)pl.t140++;else if(t.pts>=100&&t.pts<140)pl.t100++;
-      SPECIALS.forEach(s=>{if(s.test(t)){pl.sp[s.id]=(pl.sp[s.id]||0)+1;t.sp.push(s.name)}});
+      SPECIALS.forEach(s=>{const k=+s.test(t);if(k){pl.sp[s.id]=(pl.sp[s.id]||0)+k;t.sp.push(k>1?s.name+' ×'+k:s.name)}});
       turns.push(t);turn=[];
       if(!co){p=(p+1)%n;tStart=sc[p]}
     };
@@ -471,7 +473,8 @@ function announce(r,before,g){
   if(!t||c.turns.length<=before)return;
   const wm=t.sp.includes('Waschmaschine');
   if(wm){happySound();return}
-  if(!t.co&&!t.bust&&t.pts<20){sadSound();return}
+  /* Trauerposaune nur außerhalb der Checkout-Phase: Rest vor der Aufnahme über 80 */
+  if(!t.co&&!t.bust&&t.pts<20&&t.from>80){sadSound();return}
   if(S.voice==='off')return;
   const nm=r.P[t.p].name,say=x=>lines.push({text:x,lang:L});
   if(t.co){const what=r.champ>=0?(de?'das Match':'the match'):c.setWon?(de?'den Satz':'the set'):(de?'das Leg':'the leg');
@@ -802,7 +805,7 @@ function renderGame(){
   <div class="live"><h4>Leg-Average</h4><div class="lavg">${P.map(p=>{const l=p.legStats[p.legStats.length-1];const ok=l&&l.set===cur.setNo&&l.leg===cur.legNo;
       return `<span style="--pc:${colorOf(p.id)}"><i></i>${esc(p.name)} <b>${ok?avg(l.pts,l.darts):'–'}</b></span>`}).join('')}</div>
     <h4>Letzte Aufnahmen</h4><div class="lrows">${cur.turns.slice(-8).reverse().map(t=>`<div class="lr" style="--pc:${colorOf(P[t.p].id)}"><i></i><b>${esc(P[t.p].name)}</b><span>${t.darts.map(lab).join(' · ')}</span><em class="${t.bust?'bust':''}">${t.bust?'Überworfen':t.pts}</em></div>`).join('')||'<div class="note">Noch keine Aufnahme in diesem Leg.</div>'}</div></div>
-  ${inputHTML(cur.turn,cur.turn.length?cur.turn:(last&&!done?last.darts:[]),canUndo,colorOf(P[cur.turn.length?cur.p:(last?last.p:cur.p)].id))}
+  ${inputHTML(cur.turn,cur.turn.length?cur.turn:(last&&!done?last.darts:[]),canUndo,colorOf(P[cur.turn.length?cur.p:(last?last.p:cur.p)].id),!done&&!cur.turn.length)}
   ${S.showStats&&!done?`<div class="over" id="sover"><div class="card"><h2>Match-Statistik</h2>${matchStats(P,g)}<div class="btns"><button class="main" id="sclose">Zurück zum Spiel</button></div></div></div>`:''}
   ${done?`<div class="over"><div class="card">
     <h2>${champ>=0?esc(w.name)+' gewinnt das Match!':esc(w.name)+(cur.setWon?' gewinnt Satz '+cur.setNo:' gewinnt Leg '+cur.legNo)}</h2>
@@ -816,6 +819,11 @@ function renderGame(){
   const undo=()=>{const L=g.legList;if(!L[L.length-1].length&&L.length>1)L.pop();L[L.length-1].pop();S.mod=1;
     if(g.savedId&&replay(g).champ<0){delMatch(g.savedId);g.savedId=null}render()};
   bindInput(cur.turn.length,throwDart,undo);
+  /* Schnelleingabe Waschmaschine: Single 1, 5, 20 nacheinander; stoppt, falls die Aufnahme vorher endet (z. B. überworfen) */
+  on('wmBtn',()=>{const W=[[1,-72],[5,-108],[20,-90]];
+    for(let i=0;i<3;i++){const[s,a]=W[i],r=replay(S.g);if(r.cur.winner>=0||r.cur.turn.length!==i)break;
+      throwDart({s,m:1,x:Math.round(74*Math.cos(a*Math.PI/180)*10)/10,y:Math.round(74*Math.sin(a*Math.PI/180)*10)/10})}
+    render()});
   on('next',()=>{g.legList.push([]);render()});
   on('rematch',()=>{S.g={...g,legList:[[]],savedId:null};render()});
   on('setupBtn',()=>{S.g=null;S.tab='spiel';render()});
@@ -823,15 +831,16 @@ function renderGame(){
 }
 
 /* ---- Eingabe (Board oder Tasten), gemeinsam für alle Spielmodi ---- */
-function inputHTML(turn,shown,canUndo,pin){
+function inputHTML(turn,shown,canUndo,pin,wmOk){
+  const wmb=wmOk===undefined?'':`<button class="mod wmb" id="wmBtn" ${wmOk?'':'disabled'} title="Trägt Single 1, Single 5 und Single 20 ein">🧺 Waschmaschine <small>1 · 5 · 20</small></button>`;
   return S.input==='keys'?`<div class="pad ${S.mod===2?'dbl':S.mod===3?'tri':''}">
-    <div class="mods"><button class="mod d ${S.mod===2?'sel':''}" data-mod="2">Double</button><button class="mod t ${S.mod===3?'sel':''}" data-mod="3">Triple</button><button class="mod" id="sw">Board</button><button class="mod u" id="undo" ${canUndo?'':'disabled'}>↶ Zurück</button></div>
+    <div class="mods"><button class="mod d ${S.mod===2?'sel':''}" data-mod="2">Double</button><button class="mod t ${S.mod===3?'sel':''}" data-mod="3">Triple</button><button class="mod" id="sw">Board</button><button class="mod u" id="undo" ${canUndo?'':'disabled'}>↶ Zurück</button>${wmb}</div>
     <div class="keys">${Array.from({length:20},(_,i)=>`<button class="k" data-s="${i+1}">${i+1}</button>`).join('')}
       <button class="k wide bull" data-s="25" ${S.mod===3?'disabled':''}>${S.mod===2?'Bull 50':'25'}</button>
       <button class="k wide miss" data-s="0">0 · Daneben</button>
       <button class="k miss" data-s="0" data-turn="1" title="Restliche Pfeile der Aufnahme als 0 werten">Rest 0</button></div>
   </div>`:`<div class="bwrap"><svg id="board" viewBox="-115 -115 230 230" role="img" aria-label="Dartboard: Feld antippen">${BOARD}<g class="mks ${turn.length?'':'old'}" style="--pin:${pin||'#f2b632'}">${shown.filter(d=>d.x!=null).map((d,i,a)=>`<g class="mk ${i===a.length-1&&turn.length?'new':''}" transform="translate(${d.x} ${d.y})"><circle r="4.2"/><text y="1.6">${i+1}</text></g>`).join('')}</g></svg></div>
-  <div class="brow"><button class="mod" id="sw">Tasten</button><button class="mod" data-s="0">Daneben</button><button class="mod" data-s="0" data-turn="1">Rest 0</button><button class="mod u" id="undo" ${canUndo?'':'disabled'}>↶ Zurück</button></div>`;
+  <div class="brow">${wmb}<button class="mod" id="sw">Tasten</button><button class="mod" data-s="0">Daneben</button><button class="mod" data-s="0" data-turn="1">Rest 0</button><button class="mod u" id="undo" ${canUndo?'':'disabled'}>↶ Zurück</button></div>`;
 }
 function bindInput(turnLen,throwFn,undo){
   app.querySelectorAll('[data-mod]').forEach(b=>b.onclick=()=>{S.mod=S.mod===+b.dataset.mod?1:+b.dataset.mod;render()});
@@ -842,9 +851,9 @@ function bindInput(turnLen,throwFn,undo){
   on('undo',undo);on('undo2',undo);
   on('sw',()=>{S.input=S.input==='keys'?'board':'keys';S.mod=1;render()});
   const bd=document.getElementById('board');
-  if(bd)bd.onclick=e=>{const t=e.target.closest('[data-bs]');if(!t)return;
+  if(bd)bd.onclick=e=>{const t=e.target.closest('[data-bs]');/* neben die Scheibe getippt = Daneben */
     let x=null,y=null;try{const pt=bd.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(bd.getScreenCTM().inverse());x=Math.round(q.x*10)/10;y=Math.round(q.y*10)/10}catch(err){}
-    throwFn({s:+t.dataset.bs,m:+t.dataset.bm,x,y});render()};
+    throwFn(t?{s:+t.dataset.bs,m:+t.dataset.bm,x,y}:{s:0,m:1,x,y});render()};
   on('menu',()=>{S.tab='spieler';render()});
   on('quit',()=>confirmBtn('quit',()=>{S.g=null}));
   on('voice',()=>{S.voice={en:'de',de:'off',off:'en'}[S.voice]||'en';try{localStorage.setItem('dartz-voice',S.voice)}catch(e){}
