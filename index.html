@@ -295,10 +295,10 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify({setup:S.setup,tab:S
 window.claude?.hot?.snapshot?.(()=>({setup:S.setup,tab:S.tab,g:S.g,input:S.input}));
 
 /* ---- Speicher: geteilte Datenbank des Artifacts, sonst nur dieses Gerät ---- */
-const store={mode:'loading',players:[],matches:[],atc:[],ziel:[],err:''};
+const store={mode:'loading',players:[],matches:[],atc:[],ziel:[],co:[],err:''};
 let db=null;
-function localLoad(){try{const v=JSON.parse(localStorage.getItem(LKEY));if(v){store.players=v.players||[];store.matches=v.matches||[];store.atc=v.atc||[];store.ziel=v.ziel||[]}}catch(e){}}
-function localSave(){try{localStorage.setItem(LKEY,JSON.stringify({players:store.players,matches:store.matches,atc:store.atc,ziel:store.ziel}))}catch(e){}}
+function localLoad(){try{const v=JSON.parse(localStorage.getItem(LKEY));if(v){store.players=v.players||[];store.matches=v.matches||[];store.atc=v.atc||[];store.ziel=v.ziel||[];store.co=v.co||[]}}catch(e){}}
+function localSave(){try{localStorage.setItem(LKEY,JSON.stringify({players:store.players,matches:store.matches,atc:store.atc,ziel:store.ziel,co:store.co}))}catch(e){}}
 function goLocal(){if(store.mode==='db')return;store.mode='local';localLoad();render()}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const sortP=()=>store.players.sort((a,b)=>a.name.localeCompare(b.name,'de'));
@@ -308,11 +308,12 @@ async function initDb(){
   let d=null;try{d=await window.claude?.use?.('db')}catch(e){}
   if(!d){clearTimeout(t);goLocal();return}
   db=d;let first=0;
-  const ready=()=>{if(++first===4){clearTimeout(t);store.mode='db';render()}else if(first>4)render()};
+  const ready=()=>{if(++first===5){clearTimeout(t);store.mode='db';render()}else if(first>5)render()};
   db.collection('players').onSnapshot(s=>{store.players=s.docs.map(x=>({id:x.id,...x.data()}));sortP();ready()},e=>{store.err='Spieler konnten nicht geladen werden.';clearTimeout(t);goLocal()});
   db.collection('matches').orderBy('at','desc').limit(500).onSnapshot(s=>{store.matches=s.docs.map(x=>({id:x.id,...x.data()}));ready()},e=>{store.err='Statistik konnte nicht geladen werden.';clearTimeout(t);goLocal()});
   db.collection('atc').orderBy('at','desc').limit(300).onSnapshot(s=>{store.atc=s.docs.map(x=>({id:x.id,...x.data()}));ready()},e=>{clearTimeout(t);goLocal()});
   db.collection('ziel').orderBy('at','desc').limit(300).onSnapshot(s=>{store.ziel=s.docs.map(x=>({id:x.id,...x.data()}));ready()},e=>{clearTimeout(t);goLocal()});
+  db.collection('co').orderBy('at','desc').limit(500).onSnapshot(s=>{store.co=s.docs.map(x=>({id:x.id,...x.data()}));ready()},e=>{clearTimeout(t);goLocal()});
 }
 async function write(fn,local){
   if(store.mode==='db'){try{await fn(db)}catch(e){store.err=e?.code==='invalid_argument'?'Speichern nicht erlaubt: Du brauchst mindestens Mitwirkenden-Zugriff auf diese Seite.':'Speichern fehlgeschlagen ('+(e?.code||'Fehler')+').';render()}}
@@ -326,6 +327,8 @@ const addMatch=(id,rec)=>write(d=>d.collection('matches').doc(id).set(rec),()=>s
 const addAtc=(id,rec)=>write(d=>d.collection('atc').doc(id).set(rec),()=>store.atc.unshift({id,...rec}));
 const addZiel=(id,rec)=>write(d=>d.collection('ziel').doc(id).set(rec),()=>store.ziel.unshift({id,...rec}));
 const delZiel=id=>write(d=>d.collection('ziel').doc(id).delete(),()=>{store.ziel=store.ziel.filter(m=>m.id!==id)});
+const addCo=(id,rec)=>write(d=>d.collection('co').doc(id).set(rec),()=>store.co.unshift({id,...rec}));
+const delCo=id=>write(d=>d.collection('co').doc(id).delete(),()=>{store.co=store.co.filter(m=>m.id!==id)});
 const delAtc=id=>write(d=>d.collection('atc').doc(id).delete(),()=>{store.atc=store.atc.filter(m=>m.id!==id)});
 const delMatch=id=>write(d=>d.collection('matches').doc(id).delete(),()=>{store.matches=store.matches.filter(m=>m.id!==id)});
 
@@ -533,10 +536,10 @@ function renderSetup(el){
       ${store.mode==='loading'?'<div class="note">Spieler werden geladen …</div>':store.players.length?`<div class="pick">${store.players.map(p=>{const i=su.sel.indexOf(p.id);return `<button data-pick="${p.id}" class="${i>=0?'sel':''}" style="--pc:${colorOf(p.id)}">${i>=0?`<b>${i+1}</b>`:'<i class="dot"></i>'}${esc(p.name)}</button>`}).join('')}</div>`:'<div class="note">Noch keine Spieler. Leg unten den ersten an.</div>'}
       ${newPlayerField('np1')}
     </fieldset>
-    <fieldset><legend>Spielmodus</legend><div class="seg">${segBtn('mode','x01','501 / X01')}${segBtn('mode','atc','Around the Clock')}${segBtn('mode','ziel','Zielfelder-Training')}</div></fieldset>
-    ${su.mode==='ziel'?`<fieldset><legend>Zielfelder-Training</legend><div class="seg">${segBtn('bull',true,'mit Bull')}${segBtn('bull',false,'ohne Bull')}</div>
+    <fieldset><legend>Spielmodus</legend><div class="seg">${segBtn('mode','x01','501 / X01')}${segBtn('mode','atc','Around the Clock')}${segBtn('mode','ziel','Zielfelder-Training')}${segBtn('mode','co','Checkout')}</div></fieldset>
+    ${su.mode==='co'?`<fieldset><legend>Checkout</legend><p class="note">Die App gibt eine Zahl zwischen 80 und 120 vor. Jeder hat ${CO_DARTS} Pfeile, also 4 Aufnahmen, um sie mit Double Out auszuchecken. Überworfen heißt zurück auf den Stand vor der Aufnahme. Es gewinnt, wer mit den wenigsten Pfeilen checkt. Geht auch allein.</p></fieldset>`:su.mode==='ziel'?`<fieldset><legend>Zielfelder-Training</legend><div class="seg">${segBtn('bull',true,'mit Bull')}${segBtn('bull',false,'ohne Bull')}</div>
       <p class="note">Die App gibt ${ZN} Felder vor, gemischt aus Single, Double und Triple. Jeder wirft auf dieselben Felder und hat pro Feld 3 Versuche. Wer trifft, ist sofort fertig und der Nächste ist dran. Nur genau das vorgegebene Feld zählt: Single 1 Punkt, Double 2, Triple 3, Single Bull 2, Bullseye 3. Geht auch allein.</p></fieldset>`:su.mode==='atc'?`<fieldset><legend>Around the Clock</legend><div class="seg">${segBtn('bull',true,'1 bis 20 + Bull')}${segBtn('bull',false,'1 bis 20')}</div>
-      <p class="note">Jeder trifft die Zahlen der Reihe nach, Single, Double und Triple zählen gleich. Wer zuerst durch ist, gewinnt.</p></fieldset>`:`
+      <p class="note">Alle werfen die Zahlen der Reihe nach, jeder hat pro Zahl 3 Pfeile, danach kommt die nächste Zahl. Punkte: Single 1, Double 2, Triple 3 (Bull: 25 = 1, Bullseye = 2). Wer am Ende die meisten Punkte hat, gewinnt.</p></fieldset>`:`
     <div class="two">
       <fieldset><legend>Sätze zum Sieg</legend><div class="seg">${[1,2,3,4,5].map(n=>segBtn('sets',n,n)).join('')}</div></fieldset>
       <fieldset><legend>Legs pro Satz</legend><div class="seg">${[1,2,3,4,5].map(n=>segBtn('legs',n,n)).join('')}</div></fieldset>
@@ -547,7 +550,7 @@ function renderSetup(el){
     <fieldset><legend>Ansage</legend><div class="seg">${[['en','Englisch'],['de','Deutsch'],['off','Stumm']].map(([k,l])=>`<button data-voice="${k}" class="${S.voice===k?'sel':''}">${l}</button>`).join('')}</div>
       ${TTS&&!ttsOff?`<div class="seg">${VOICES.map(([k,l])=>`<button data-vname="${k}" class="${S.vname===k?'sel':''}">${l}</button>`).join('')}</div><p class="note">Tippe eine Stimme an, um sie zu hören.</p>`:'<p class="note">Auf diesem Gerät wird die eingebaute Stimme verwendet. Die natürlichere Claude-Stimme gibt es in Chrome und Edge.</p>'}</fieldset>
     <fieldset><legend>Zusatzfelder</legend><div class="splist">${SPECIALS.map(s=>`<div class="sp"><b>${esc(s.name)}</b><span>${esc(s.desc)}</span></div>`).join('')}</div></fieldset>
-    <button class="main" id="go" ${su.sel.length?'':'disabled'}>${S.g?'Laufendes Spiel verwerfen und starten':su.mode==='atc'?'Around the Clock starten':su.mode==='ziel'?'Training starten':'Match starten'}${su.sel.length?' ('+su.sel.length+' Spieler)':''}</button>
+    <button class="main" id="go" ${su.sel.length?'':'disabled'}>${S.g?'Laufendes Spiel verwerfen und starten':su.mode==='atc'?'Around the Clock starten':su.mode==='ziel'?'Training starten':su.mode==='co'?'Checkout starten':'Match starten'}${su.sel.length?' ('+su.sel.length+' Spieler)':''}</button>
   </div>`;
   el.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const id=b.dataset.pick,i=su.sel.indexOf(id);i>=0?su.sel.splice(i,1):su.sel.push(id);render()});
   el.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{const k=b.dataset.set,v=b.dataset.v;su[k]=k==='dout'||k==='bull'?v==='true':k==='mode'?v:+v;render()});
@@ -556,7 +559,7 @@ function renderSetup(el){
   bindNewPlayer('np1',id=>{if(id&&su.sel.length<8)su.sel.push(id)});
   on('go',()=>{
     const players=su.sel.map(id=>({id,name:store.players.find(p=>p.id===id).name}));
-    S.g=su.mode==='atc'?{mode:'atc',players,bull:su.bull,throws:[],savedId:null}:su.mode==='ziel'?{mode:'ziel',players,bull:su.bull,targets:genTargets(su.bull),throws:[],savedId:null}:{players,start:su.start,dout:su.dout,setsToWin:su.sets,legsPerSet:su.legs,legList:[[]],savedId:null};S.mod=1;S.tab='spiel';render();
+    S.g=su.mode==='atc'?{mode:'atc',players,bull:su.bull,throws:[],savedId:null}:su.mode==='co'?{mode:'co',players,target:genCo(),throws:[],savedId:null}:su.mode==='ziel'?{mode:'ziel',players,bull:su.bull,targets:genTargets(su.bull),throws:[],savedId:null}:{players,start:su.start,dout:su.dout,setsToWin:su.sets,legsPerSet:su.legs,legList:[[]],savedId:null};S.mod=1;S.tab='spiel';render();
   });
 }
 
@@ -574,7 +577,8 @@ function career(){
   return Object.values(m);
 }
 function zielBest(id){let b=null;store.ziel.forEach(x=>{const p=(x.players||[]).find(p=>p.id===id);if(p&&(x.n||20)===ZN&&(b===null||p.pts>b))b=p.pts});return b}
-function atcBest(id){let b=0;store.atc.forEach(x=>{if(x.winner===id){const p=(x.players||[]).find(p=>p.id===id);if(p&&(!b||p.darts<b))b=p.darts}});return b}
+function atcBest(id){let b=null;store.atc.forEach(x=>{if(x.v!==2)return;const p=(x.players||[]).find(p=>p.id===id);if(p&&(b===null||p.pts>b))b=p.pts});return b}
+function coStat(id){let ok=0,n=0,best=0;store.co.forEach(x=>{const p=(x.players||[]).find(p=>p.id===id);if(p){n++;if(p.ok){ok++;if(!best||p.darts<best)best=p.darts}}});return n?ok+' / '+n:'–'}
 function records(){
   const R=[['bestLeg','Bestes Leg-Average',v=>v.toFixed(1),1],['minDarts','Kürzestes Leg',v=>v+' Pfeile',-1],['best','Höchstes Finish',v=>v,1],
     ['avg','Bester Match-Average',v=>v.toFixed(1),1],['n180','Meiste 180 in einem Match',v=>v,1],['nwm','Meiste Waschmaschinen in einem Match',v=>v,1]];
@@ -582,7 +586,7 @@ function records(){
     store.matches.forEach(x=>(x.players||[]).forEach(p=>{const v=k==='avg'?(p.darts?p.points/p.darts*3:0):k==='n180'?(p.sp?.['180']||0):k==='nwm'?(p.sp?.wm||0):(p[k]||0);
       if(v&&(!top||(dir>0?v>top.v:v<top.v)))top={v,name:p.name,at:x.at}}));
     return top&&{l,v:f(top.v),name:top.name,at:top.at};
-  }).concat((()=>{let top=null;store.atc.forEach(x=>{const p=(x.players||[]).find(p=>p.id===x.winner);if(p&&(!top||p.darts<top.v))top={v:p.darts,name:p.name,at:x.at}});return top?[{l:'Schnellstes Around the Clock',v:top.v+' Pfeile',name:top.name,at:top.at}]:[]})()).concat((()=>{let top=null;store.ziel.forEach(x=>{if((x.n||20)!==ZN)return;(x.players||[]).forEach(p=>{if(p.pts&&(!top||p.pts>top.v))top={v:p.pts,name:p.name,at:x.at}})});return top?[{l:'Bestes Zielfelder-Training',v:top.v+' Punkte',name:top.name,at:top.at}]:[]})()).filter(Boolean);
+  }).concat((()=>{let top=null;store.atc.forEach(x=>{if(x.v!==2)return;(x.players||[]).forEach(p=>{if(p.pts&&(!top||p.pts>top.v))top={v:p.pts,name:p.name,at:x.at}})});return top?[{l:'Bestes Around the Clock',v:top.v+' Punkte',name:top.name,at:top.at}]:[]})()).concat((()=>{let top=null;store.ziel.forEach(x=>{if((x.n||20)!==ZN)return;(x.players||[]).forEach(p=>{if(p.pts&&(!top||p.pts>top.v))top={v:p.pts,name:p.name,at:x.at}})});return top?[{l:'Bestes Zielfelder-Training',v:top.v+' Punkte',name:top.name,at:top.at}]:[]})()).filter(Boolean);
 }
 
 function renderRegister(el){
@@ -593,7 +597,7 @@ function renderRegister(el){
     ${store.mode==='loading'?'<div class="empty">Spieler werden geladen …</div>':C.length?`<div class="reg">${C.map(c=>`<div class="rp">
       <span class="n"><button class="swc" data-col="${c.id}" style="background:${colorOf(c.id)}" title="Farbe ändern" aria-label="Farbe ändern"></button>${esc(c.name)}</span>
       <button class="x ${S.confirm==='del'+c.id?'warn':''}" data-del="${c.id}">${S.confirm==='del'+c.id?'Wirklich löschen?':'Löschen'}</button>
-      <div class="st"><span><b>${c.games}</b>Matches</span><span><b>${c.wins}</b>Siege</span><span><b>${avg(c.points,c.darts)}</b>Ø 3 Pfeile</span><span><b>${c.bestLeg?c.bestLeg.toFixed(1):'–'}</b>Bestes Leg</span><span><b>${avg(c.f9p,c.f9d)}</b>First 9</span><span><b>${pct(c.legs,c.att)}</b>Checkout</span><span><b>${c.minDarts||'–'}</b>Kürzestes Leg</span><span><b>${c.best||'–'}</b>Bestes Finish</span><span><b>${c.t100}</b>100+</span><span><b>${c.t140}</b>140+</span><span><b>${atcBest(c.id)||'–'}</b>Around the Clock (Pfeile)</span><span><b>${zielBest(c.id)??'–'}</b>Zielfelder (Bestwert)</span></div>
+      <div class="st"><span><b>${c.games}</b>Matches</span><span><b>${c.wins}</b>Siege</span><span><b>${avg(c.points,c.darts)}</b>Ø 3 Pfeile</span><span><b>${c.bestLeg?c.bestLeg.toFixed(1):'–'}</b>Bestes Leg</span><span><b>${avg(c.f9p,c.f9d)}</b>First 9</span><span><b>${pct(c.legs,c.att)}</b>Checkout</span><span><b>${c.minDarts||'–'}</b>Kürzestes Leg</span><span><b>${c.best||'–'}</b>Bestes Finish</span><span><b>${c.t100}</b>100+</span><span><b>${c.t140}</b>140+</span><span><b>${atcBest(c.id)??'–'}</b>Around the Clock (Bestwert)</span><span><b>${coStat(c.id)}</b>Checkout-Modus geschafft</span><span><b>${zielBest(c.id)??'–'}</b>Zielfelder (Bestwert)</span></div>
       ${spChips(c.sp)?`<div class="chips" style="grid-column:1/-1">${spChips(c.sp)}</div>`:''}
     </div>`).join('')}</div>`:'<div class="empty">Noch keine Spieler angelegt.</div>'}
     <p class="note">Gelöschte Spieler bleiben in vergangenen Matches erhalten.</p>
@@ -613,7 +617,7 @@ async function saveFile(name,text){
 }
 async function exportData(){
   const d=new Date(),stamp=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  const r=await saveFile('dartzaehler-sicherung-'+stamp+'.json',JSON.stringify({app:'dartzaehler',v:1,at:Date.now(),players:store.players,matches:store.matches,atc:store.atc,ziel:store.ziel}));
+  const r=await saveFile('dartzaehler-sicherung-'+stamp+'.json',JSON.stringify({app:'dartzaehler',v:1,at:Date.now(),players:store.players,matches:store.matches,atc:store.atc,ziel:store.ziel,co:store.co}));
   store.err=r==='ok'?'':r==='declined'?'Export abgebrochen.':'Export hat nicht geklappt.';S.backupMsg=r==='ok'?'Sicherung erstellt.':'';render();
 }
 const N=v=>{v=Number(v);return isFinite(v)?v:0},STR=v=>String(v==null?'':v).slice(0,40),ID=v=>String(v||'').replace(/[^A-Za-z0-9_\-.~:@+]/g,'').slice(0,60);
@@ -623,20 +627,22 @@ function cleanMatch(x){return{at:N(x.at),start:N(x.start)||501,dout:!!x.dout,set
     f9p:N(p.f9p),f9d:N(p.f9d),att:N(p.att),t100:N(p.t100),t140:N(p.t140),minDarts:N(p.minDarts),bestLeg:N(p.bestLeg),legAvgs:(p.legAvgs||[]).slice(0,60).map(l=>({s:N(l.s),l:N(l.l),pts:N(l.pts),d:N(l.d),w:!!l.w}))}))}}
 const catClean=c=>{const r={};['s','d','t','b'].forEach(k=>{const v=c&&c[k];r[k]=[N(v&&v[0]),N(v&&v[1])]});return r};
 function cleanZiel(x){return{at:N(x.at),bull:!!x.bull,n:N(x.n)||20,winner:ID(x.winner),players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),pts:N(p.pts),hits:N(p.hits),darts:N(p.darts),first:N(p.first),cat:catClean(p.cat)}))}}
-function cleanAtc(x){return{at:N(x.at),bull:!!x.bull,winner:ID(x.winner),players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),darts:N(p.darts),hits:N(p.hits),reached:N(p.reached),total:N(p.total)}))}}
+function cleanAtc(x){const r={at:N(x.at),bull:!!x.bull,winner:ID(x.winner),players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),darts:N(p.darts),hits:N(p.hits),reached:N(p.reached),total:N(p.total),pts:N(p.pts)}))};if(x.v===2)r.v=2;return r}
+function cleanCo(x){return{at:N(x.at),target:N(x.target),winner:ID(x.winner),players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),ok:!!p.ok,darts:N(p.darts),rest:N(p.rest)}))}}
 async function importData(file){
   let d;try{d=JSON.parse(await file.text())}catch(e){store.err='Die Datei ist keine gültige Sicherung.';render();return}
   if(!d||d.app!=='dartzaehler'){store.err='Die Datei ist keine Dartzähler-Sicherung.';render();return}
-  const have=new Set(store.players.map(p=>p.id)),hm=new Set(store.matches.map(m=>m.id)),ha=new Set(store.atc.map(m=>m.id)),hz=new Set(store.ziel.map(m=>m.id));
+  const have=new Set(store.players.map(p=>p.id)),hm=new Set(store.matches.map(m=>m.id)),ha=new Set(store.atc.map(m=>m.id)),hz=new Set(store.ziel.map(m=>m.id)),hc=new Set(store.co.map(m=>m.id));
   const np=(d.players||[]).filter(p=>ID(p.id)&&!have.has(ID(p.id))).map(p=>({id:ID(p.id),rec:{name:STR(p.name),created:N(p.created),...(PAL.includes(p.color)?{color:p.color}:{})}}));
   const nm=(d.matches||[]).filter(m=>ID(m.id)&&!hm.has(ID(m.id))).map(m=>({id:ID(m.id),rec:cleanMatch(m)}));
   const nz=(d.ziel||[]).filter(m=>ID(m.id)&&!hz.has(ID(m.id))).map(m=>({id:ID(m.id),rec:cleanZiel(m)}));
+  const nc=(d.co||[]).filter(m=>ID(m.id)&&!hc.has(ID(m.id))).map(m=>({id:ID(m.id),rec:cleanCo(m)}));
   const na=(d.atc||[]).filter(m=>ID(m.id)&&!ha.has(ID(m.id))).map(m=>({id:ID(m.id),rec:cleanAtc(m)}));
   if(store.mode==='db'){
-    try{for(const x of np)await db.collection('players').doc(x.id).set(x.rec);for(const x of nm)await db.collection('matches').doc(x.id).set(x.rec);for(const x of na)await db.collection('atc').doc(x.id).set(x.rec);for(const x of nz)await db.collection('ziel').doc(x.id).set(x.rec)}
+    try{for(const x of np)await db.collection('players').doc(x.id).set(x.rec);for(const x of nm)await db.collection('matches').doc(x.id).set(x.rec);for(const x of na)await db.collection('atc').doc(x.id).set(x.rec);for(const x of nz)await db.collection('ziel').doc(x.id).set(x.rec);for(const x of nc)await db.collection('co').doc(x.id).set(x.rec)}
     catch(e){store.err='Import teilweise fehlgeschlagen ('+(e?.code||'Fehler')+').'}
-  }else{np.forEach(x=>store.players.push({id:x.id,...x.rec}));sortP();nm.forEach(x=>store.matches.push({id:x.id,...x.rec}));store.matches.sort((a,b)=>b.at-a.at);na.forEach(x=>store.atc.push({id:x.id,...x.rec}));store.atc.sort((a,b)=>b.at-a.at);nz.forEach(x=>store.ziel.push({id:x.id,...x.rec}));store.ziel.sort((a,b)=>b.at-a.at);localSave()}
-  S.backupMsg=`Importiert: ${np.length} Spieler, ${nm.length} Matches, ${na.length} Around-the-Clock-Spiele, ${nz.length} Trainings. Bereits vorhandene Einträge wurden übersprungen.`;render();
+  }else{np.forEach(x=>store.players.push({id:x.id,...x.rec}));sortP();nm.forEach(x=>store.matches.push({id:x.id,...x.rec}));store.matches.sort((a,b)=>b.at-a.at);na.forEach(x=>store.atc.push({id:x.id,...x.rec}));store.atc.sort((a,b)=>b.at-a.at);nz.forEach(x=>store.ziel.push({id:x.id,...x.rec}));store.ziel.sort((a,b)=>b.at-a.at);nc.forEach(x=>store.co.push({id:x.id,...x.rec}));store.co.sort((a,b)=>b.at-a.at);localSave()}
+  S.backupMsg=`Importiert: ${np.length} Spieler, ${nm.length} Matches, ${na.length} Around-the-Clock-Spiele, ${nz.length} Trainings, ${nc.length} Checkout-Spiele. Bereits vorhandene Einträge wurden übersprungen.`;render();
 }
 function backupHTML(){return `<h3>Daten sichern</h3>
   <div class="backup"><p class="note">${OFFLINE?'Alle Daten liegen nur auf diesem Tablet. Mach ab und zu eine Sicherung, z. B. nach jedem Abend.':'Speichert Spieler und Statistik als Datei. Eine Sicherung vom Offline-Tablet kannst du hier importieren, dann landen die Matches auch in der Online-Statistik.'}</p>
@@ -657,7 +663,7 @@ function renderStats(el){
   const sel=(id,v)=>`<select id="${id}">${C.map(c=>`<option value="${esc(c.id)}" ${c.id===v?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`;
   let body='';
   if(store.mode==='loading')body='<div class="empty">Statistik wird geladen …</div>';
-  else if(!M.length&&!store.atc.length&&!store.ziel.length)body='<div class="empty">Noch kein Match gespeichert. Nach dem ersten Sieg steht es hier.</div>';
+  else if(!M.length&&!store.atc.length&&!store.ziel.length&&!store.co.length)body='<div class="empty">Noch kein Match gespeichert. Nach dem ersten Sieg steht es hier.</div>';
   else if(S.stab==='uebersicht'){
     body=`${C.length?`<div class="scroll"><table><thead><tr><th>Spieler</th><th>Siege</th><th>Ø</th><th>Bestes Leg</th><th>WM</th><th>180</th></tr></thead><tbody>
     ${C.map(c=>`<tr><td>${esc(c.name)}</td><td>${c.wins} / ${c.games}</td><td>${avg(c.points,c.darts)}</td><td>${c.bestLeg?c.bestLeg.toFixed(1):'–'}</td><td>${c.sp.wm||0}</td><td>${c.sp['180']||0}</td></tr>`).join('')}
@@ -709,8 +715,13 @@ function renderStats(el){
     </div>`).join('')}
     ${store.atc.map(x=>`<div class="match">
       <div class="h"><span>${fmt(x.at)}</span><span>Around the Clock${x.bull?' + Bull':''}</span></div>
-      ${(x.players||[]).map(p=>`<div class="mr ${x.winner===p.id?'win':''}"><span class="nm">${esc(p.name)}</span><span class="a">${p.reached} / ${p.total}</span><span class="s">${p.darts} P.</span></div>`).join('')}
+      ${(x.players||[]).map(p=>`<div class="mr ${x.winner===p.id?'win':''}"><span class="nm">${esc(p.name)}</span>${x.v===2?`<span class="a">${p.hits} / ${p.darts} Treffer</span><span class="s">${p.pts} Pkt.</span>`:`<span class="a">${p.reached} / ${p.total}</span><span class="s">${p.darts} P.</span>`}</div>`).join('')}
       <div><button class="x ${S.confirm==='a'+x.id?'warn':''}" data-dela="${x.id}">${S.confirm==='a'+x.id?'Wirklich löschen?':'Spiel löschen'}</button></div>
+    </div>`).join('')}
+    ${store.co.map(x=>`<div class="match">
+      <div class="h"><span>${fmt(x.at)}</span><span>Checkout ${x.target}</span></div>
+      ${(x.players||[]).map(p=>`<div class="mr ${x.winner===p.id?'win':''}"><span class="nm">${esc(p.name)}</span><span class="a">${p.ok?'✓ gecheckt':'✗ Rest '+p.rest}</span><span class="s">${p.darts} P.</span></div>`).join('')}
+      <div><button class="x ${S.confirm==='c'+x.id?'warn':''}" data-delc="${x.id}">${S.confirm==='c'+x.id?'Wirklich löschen?':'Spiel löschen'}</button></div>
     </div>`).join('')}
     ${store.ziel.map(x=>`<div class="match">
       <div class="h"><span>${fmt(x.at)}</span><span>Zielfelder-Training · ${x.n||20} Felder</span></div>
@@ -727,6 +738,7 @@ function renderStats(el){
   bindBackup();
   el.querySelectorAll('[data-stab]').forEach(b=>b.onclick=()=>{S.stab=b.dataset.stab;render()});
   el.querySelectorAll('[data-delm]').forEach(b=>b.onclick=()=>confirmBtn('m'+b.dataset.delm,()=>delMatch(b.dataset.delm)));
+  el.querySelectorAll('[data-delc]').forEach(b=>b.onclick=()=>confirmBtn('c'+b.dataset.delc,()=>delCo(b.dataset.delc)));
   el.querySelectorAll('[data-delz]').forEach(b=>b.onclick=()=>confirmBtn('z'+b.dataset.delz,()=>delZiel(b.dataset.delz)));
   el.querySelectorAll('[data-dela]').forEach(b=>b.onclick=()=>confirmBtn('a'+b.dataset.dela,()=>delAtc(b.dataset.dela)));
   [['formSel','formP'],['h2a','h2a'],['h2b','h2b']].forEach(([id,k])=>{const s=document.getElementById(id);if(s)s.onchange=()=>{S[k]=s.value;if(k==='h2a'&&S.h2b===s.value)S.h2b=null;render()}});
@@ -776,6 +788,7 @@ function matchStats(P,g){
 function renderGame(){
   if(S.g.mode==='atc')return renderATC();
   if(S.g.mode==='ziel')return renderZiel();
+  if(S.g.mode==='co')return renderCo();
   const g=S.g,{P,cur,champ}=replay(g);
   const done=cur.winner>=0;
   const last=cur.turns[cur.turns.length-1];
@@ -861,60 +874,129 @@ function bindInput(turnLen,throwFn,undo){
 }
 const voiceLabel=()=>({en:'Ton EN',de:'Ton DE',off:'Stumm'})[S.voice];
 
-/* ---- Around the Clock: 1 bis 20 der Reihe nach, optional Bull am Schluss; jeder Treffer im Zielsegment zählt ---- */
+/* ---- Around the Clock: 1 bis 20 der Reihe nach (optional Bull), pro Zahl 3 Pfeile, danach geht es weiter.
+   Punkte: Single 1, Double 2, Triple 3; bei Bull: 25 = 1, Bullseye = 2. Wer am Ende die meisten Punkte hat, gewinnt. ---- */
 function replayATC(g){
   const n=g.players.length,seq=Array.from({length:20},(_,i)=>i+1).concat(g.bull?[25]:[]);
-  const P=g.players.map(pl=>({id:pl.id,name:pl.name,idx:0,darts:0,hits:0}));
-  let p=0,turn=[],winner=-1;const turns=[];
-  for(const d of g.throws){
-    const pl=P[p];pl.darts++;turn.push({...d,hit:d.s===seq[pl.idx]});
-    if(d.s===seq[pl.idx]){pl.idx++;pl.hits++;if(pl.idx>=seq.length){winner=p;turns.push({p,darts:turn});turn=[];break}}
-    if(turn.length===3){turns.push({p,darts:turn});turn=[];p=(p+1)%n}
-  }
-  return {P,seq,cur:{p,turn,winner,turns}};
+  const P=g.players.map(pl=>({id:pl.id,name:pl.name,r:0,pts:0,darts:0,hits:0,per:[]}));
+  let p=0,turn=[];const turns=[];
+  for(const d of g.throws){const pl=P[p];if(pl.r>=seq.length)break;
+    const t=seq[pl.r],hit=d.s===t,v=hit?(t===25?d.m:d.m):0;
+    pl.darts++;if(hit){pl.hits++;pl.pts+=v}turn.push({...d,hit,v});
+    if(turn.length===3){const s=turn.reduce((a,x)=>a+x.v,0);pl.per.push(s);turns.push({p,t,darts:turn,pts:s});turn=[];pl.r++;p=(p+1)%n}}
+  const done=P.every(x=>x.r>=seq.length);let win=[];
+  if(done){const best=Math.max(...P.map(x=>x.pts));P.forEach((x,i)=>{if(x.pts===best)win.push(i)})}
+  return {P,seq,cur:{p,turn,turns,done,win}};
 }
 const tgtLabel=s=>s===25?'Bull':String(s);
 function renderATC(){
-  const g=S.g,{P,seq,cur}=replayATC(g),done=cur.winner>=0,last=cur.turns[cur.turns.length-1];
-  const canUndo=g.throws.length>0,tgt=done?null:seq[P[cur.p].idx];
+  const g=S.g,{P,seq,cur}=replayATC(g),done=cur.done,last=cur.turns[cur.turns.length-1];
+  const me=P[cur.p],tgt=done?null:seq[me.r],canUndo=g.throws.length>0,max=seq.reduce((a,s)=>a+(s===25?6:9),0);
+  const tp=cur.turn.reduce((a,x)=>a+x.v,0);
   app.innerHTML=`
   <div class="top game"><div class="brand"><h1>Dartzähler Keller Buchleiten</h1><small>© created by Anzi</small></div>
-    <span class="info">Around the Clock<br>1 bis 20${g.bull?' + Bull':''}</span>
+    <span class="info">Around the Clock<br>1 bis 20${g.bull?' + Bull':''} · 3 Pfeile je Zahl</span>
     <button class="ghost" id="voice">${voiceLabel()}</button><button class="ghost" id="menu">Menü</button>
     <button class="ghost ${S.confirm==='quit'?'warn':''}" id="quit">${S.confirm==='quit'?'Wirklich?':'Ende'}</button></div>
-  ${done?'':`<div class="banner" style="--pc:${colorOf(P[cur.p].id)}"><div class="bn"><i></i>${esc(P[cur.p].name)}</div><div class="bs num">${tgtLabel(tgt)}</div>
-    <div class="bc">${P[cur.p].idx} von ${seq.length} geschafft · Pfeil ${cur.turn.length+1} von 3</div></div>`}
+  ${done?'':`<div class="banner" style="--pc:${colorOf(me.id)}"><div class="bn"><i></i>${esc(me.name)}</div><div class="bs num">${tgtLabel(tgt)}</div>
+    <div class="bc">Zahl ${me.r+1} von ${seq.length} · <b>Pfeil ${cur.turn.length+1} von 3</b> · ${me.pts} Punkte</div></div>`}
   <div class="players ${P.length>2?'many':''}">${P.map((p,i)=>`<div class="pc ${i===cur.p&&!done?'on':''}" style="--pc:${colorOf(p.id)}">
       <div class="nm"><i></i>${esc(p.name)}</div>
-      <div class="sc num">${p.idx>=seq.length?'✓':tgtLabel(seq[p.idx])}</div>
-      <div class="prog"><b style="width:${p.idx/seq.length*100}%"></b></div>
-      <div class="meta"><span>${p.idx} von ${seq.length}</span><span>${p.darts} Pfeile</span><span>Quote ${pct(p.hits,p.darts)}</span></div>
+      <div class="sc num">${p.pts}</div>
+      <div class="prog"><b style="width:${p.r/seq.length*100}%"></b></div>
+      <div class="meta"><span>Punkte</span><span>${p.r>=seq.length?'fertig':'nächste: '+tgtLabel(seq[p.r])}</span><span>Quote ${pct(p.hits,p.darts)}</span></div>
     </div>`).join('')}</div>
-  <div class="turn">${[0,1,2].map(i=>{const d=cur.turn[i];return `<div class="slot num ${d?'f':''} ${d&&d.hit?'d':''}">${d?lab(d):''}</div>`}).join('')}
-    <div class="sum"><span class="num">${cur.turn.filter(d=>d.hit).length}</span>Treffer</div></div>
-  <div class="hint">${done?'':`${esc(P[cur.p].name)} braucht <span class="co">${tgtLabel(tgt)}</span> · Pfeil ${cur.turn.length+1} von 3`}</div>
-  <div class="live"><h4>Letzte Aufnahmen</h4><div class="lrows">${cur.turns.slice(-8).reverse().map(t=>`<div class="lr" style="--pc:${colorOf(P[t.p].id)}"><i></i><b>${esc(P[t.p].name)}</b><span>${t.darts.map(lab).join(' · ')}</span><em>${t.darts.filter(d=>d.hit).length} Treffer</em></div>`).join('')||'<div class="note">Noch keine Aufnahme.</div>'}</div></div>
+  <div class="turn">${[0,1,2].map(i=>{const d=cur.turn[i];return `<div class="slot num ${d?'f':''} ${d&&d.hit?'d':''}">${d?lab(d)+(d.hit?' +'+d.v:''):''}</div>`}).join('')}
+    <div class="sum"><span class="num">${tp}</span>Punkte</div></div>
+  <div class="hint">${done?'':`${esc(me.name)} wirft auf <span class="co">${tgtLabel(tgt)}</span> · Pfeil ${cur.turn.length+1} von 3 · Single 1, Double 2, Triple 3`}</div>
+  <div class="live"><h4>Letzte Aufnahmen</h4><div class="lrows">${cur.turns.slice(-8).reverse().map(t=>`<div class="lr" style="--pc:${colorOf(P[t.p].id)}"><i></i><b>${esc(P[t.p].name)}</b><span>${tgtLabel(t.t)}: ${t.darts.map(lab).join(' · ')}</span><em>+${t.pts}</em></div>`).join('')||'<div class="note">Noch keine Aufnahme.</div>'}</div></div>
   ${inputHTML(cur.turn,cur.turn.length?cur.turn:(last&&!done?last.darts:[]),canUndo,colorOf(P[cur.turn.length?cur.p:(last?last.p:cur.p)].id))}
   ${done?`<div class="over"><div class="card">
-    <h2>${esc(P[cur.winner].name)} gewinnt Around the Clock!</h2>
-    <p>Geschafft mit ${P[cur.winner].darts} Pfeilen.</p>
-    <div class="scroll"><table><thead><tr><th>Spieler</th><th>Erreicht</th><th>Pfeile</th><th>Quote</th></tr></thead><tbody>
-    ${P.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.idx} / ${seq.length}</td><td>${p.darts}</td><td>${pct(p.hits,p.darts)}</td></tr>`).join('')}</tbody></table></div>
+    <h2>${P.length===1?'Around the Clock geschafft!':cur.win.length>1?'Unentschieden!':esc(P[cur.win[0]].name)+' gewinnt Around the Clock!'}</h2>
+    <p>${P[cur.win[0]].pts} von ${max} möglichen Punkten.</p>
+    <div class="scroll"><table><thead><tr><th>Spieler</th><th>Punkte</th><th>Treffer</th><th>Quote</th><th>Beste Zahl</th></tr></thead><tbody>
+    ${P.map(p=>{const b=Math.max(...p.per);return `<tr><td>${esc(p.name)}</td><td>${p.pts}</td><td>${p.hits} / ${p.darts}</td><td>${pct(p.hits,p.darts)}</td><td>${b>0?tgtLabel(seq[p.per.indexOf(b)])+' (+'+b+')':'–'}</td></tr>`}).join('')}</tbody></table></div>
     <p class="note" style="margin-top:12px">${g.savedId?'In der Statistik gespeichert.':'Wird gespeichert …'}</p>
     <div class="btns"><button class="ghost" id="undo2">↶ Letzten Pfeil zurück</button><button class="ghost" id="setupBtn">Neues Spiel</button><button class="main" id="rematch">Revanche</button></div>
   </div></div>`:''}`;
   if(tgt)app.querySelectorAll(`#board [data-bs="${tgt}"]`).forEach(e=>e.classList.add('tg'));
   if(tgt&&S.input==='keys')app.querySelectorAll(`.keys [data-s="${tgt}"]`).forEach(e=>e.classList.add('tg'));
-  bindInput(cur.turn.length,throwATC,()=>{g.throws.pop();S.mod=1;if(g.savedId&&replayATC(g).cur.winner<0){delAtc(g.savedId);g.savedId=null}render()});
+  bindInput(cur.turn.length,throwATC,()=>{g.throws.pop();S.mod=1;if(g.savedId&&!replayATC(g).cur.done){delAtc(g.savedId);g.savedId=null}render()});
   on('rematch',()=>{S.g={...g,throws:[],savedId:null};render()});
   on('setupBtn',()=>{S.g=null;S.tab='spiel';render()});
 }
 function throwATC(d){
-  const g=S.g;g.throws.push(d);S.mod=1;
+  const g=S.g;if(replayATC(g).cur.done)return;g.throws.push(d);S.mod=1;
   const r=replayATC(g);
-  if(r.cur.winner>=0&&!g.savedId){const id=uid();g.savedId=id;const w=r.P[r.cur.winner];
-    speak(S.voice==='de'?`Geschafft! ${w.name} gewinnt mit ${w.darts} Pfeilen.`:`Game shot, ${w.name}! ${w.darts} darts.`);
-    addAtc(id,{at:Date.now(),bull:g.bull,winner:w.id,players:r.P.map(p=>({id:p.id,name:p.name,darts:p.darts,hits:p.hits,reached:p.idx,total:r.seq.length}))})}
+  if(r.cur.done&&!g.savedId){const id=uid();g.savedId=id;const w=r.cur.win.map(i=>r.P[i]);
+    speak(w.length>1?(S.voice==='de'?'Unentschieden!':'It\'s a tie!'):(S.voice==='de'?`${w[0].name} gewinnt mit ${w[0].pts} Punkten.`:`${w[0].name} wins with ${w[0].pts} points.`));
+    addAtc(id,{at:Date.now(),v:2,bull:!!g.bull,winner:r.P.length>1&&w.length===1?w[0].id:'',players:r.P.map(p=>({id:p.id,name:p.name,pts:p.pts,darts:p.darts,hits:p.hits,total:r.seq.length}))})}
+}
+
+/* ---- Checkout-Training: die App gibt eine Zahl zwischen 80 und 120 vor, jeder hat 12 Pfeile (4 Aufnahmen), um sie mit Double Out zu checken ---- */
+const CO_DARTS=12,genCo=()=>80+Math.floor(Math.random()*41);
+function replayCo(g){
+  const n=g.players.length,T=g.target;
+  const P=g.players.map(pl=>({id:pl.id,name:pl.name,sc:T,darts:0,ok:false,fin:false}));
+  let p=0,turn=[],from=T;const turns=[];
+  const next=()=>{for(let k=1;k<=n;k++){const q=(p+k)%n;if(!P[q].fin){p=q;from=P[q].sc;return}}};
+  for(const d of g.throws){const pl=P[p];if(pl.fin)break;
+    pl.darts++;turn.push(d);const nw=pl.sc-val(d);let end=false,bust=false;
+    if(nw<0||nw===1||(nw===0&&d.m!==2)){pl.sc=from;end=bust=true}
+    else{pl.sc=nw;if(nw===0){pl.ok=true;end=true}else if(turn.length===3)end=true}
+    if(pl.darts>=CO_DARTS)end=true;
+    if(end){if(pl.ok||pl.darts>=CO_DARTS)pl.fin=true;turns.push({p,darts:turn,bust,ok:pl.ok&&nw===0,rest:pl.sc});turn=[];next()}}
+  const done=P.every(x=>x.fin);let win=[];
+  if(done){const ok=P.filter(x=>x.ok);if(ok.length){const m=Math.min(...ok.map(x=>x.darts));P.forEach((x,i)=>{if(x.ok&&x.darts===m)win.push(i)})}}
+  return {P,T,cur:{p,turn,turns,done,win}};
+}
+function renderCo(){
+  const g=S.g,{P,T,cur}=replayCo(g),done=cur.done,last=cur.turns[cur.turns.length-1];
+  const me=P[cur.p],canUndo=g.throws.length>0,left=Math.min(3-cur.turn.length,CO_DARTS-me.darts);
+  const way=done?null:checkout(me.sc,left,true);
+  app.innerHTML=`
+  <div class="top game"><div class="brand"><h1>Dartzähler Keller Buchleiten</h1><small>© created by Anzi</small></div>
+    <span class="info">Checkout ${T}<br>${CO_DARTS} Pfeile · Double Out</span>
+    <button class="ghost" id="voice">${voiceLabel()}</button><button class="ghost" id="menu">Menü</button>
+    <button class="ghost ${S.confirm==='quit'?'warn':''}" id="quit">${S.confirm==='quit'?'Wirklich?':'Ende'}</button></div>
+  ${done?'':`<div class="banner" style="--pc:${colorOf(me.id)}"><div class="bn"><i></i>${esc(me.name)}</div><div class="bs num">${me.sc}</div>
+    <div class="bc">Pfeil ${me.darts+1} von ${CO_DARTS}${way?` · <b>${way.map(lab).join(' · ')}</b>`:''}</div></div>`}
+  <div class="ztgt"><span>Checkout</span><b class="num">${T}</b><em>${CO_DARTS} Pfeile pro Spieler · Double Out</em></div>
+  <div class="players ${P.length>2?'many':''}">${P.map((p,i)=>`<div class="pc ${i===cur.p&&!done?'on':''}" style="--pc:${colorOf(p.id)}">
+      <div class="nm"><i></i>${esc(p.name)}</div>
+      <div class="sc num">${p.ok?'✓':p.sc}</div>
+      <div class="prog"><b style="width:${p.darts/CO_DARTS*100}%"></b></div>
+      <div class="meta"><span>${p.ok?'Gecheckt mit '+p.darts+' Pfeilen':p.fin?'Nicht geschafft':'Pfeil '+Math.min(p.darts+1,CO_DARTS)+' von '+CO_DARTS}</span></div>
+    </div>`).join('')}</div>
+  <div class="turn">${[0,1,2].map(i=>{const d=cur.turn[i];return `<div class="slot num ${d?'f':''} ${d&&d.m===3?'t':''} ${d&&d.m===2?'d':''}">${d?lab(d):''}</div>`}).join('')}
+    <div class="sum"><span class="num">${done?'–':me.darts}</span>von ${CO_DARTS}</div></div>
+  <div class="hint">${done?'':way?`Weg: <span class="co">${way.map(lab).join(' · ')}</span>`:`${esc(me.name)} braucht ${me.sc}, mit ${left} ${left===1?'Pfeil':'Pfeilen'} nicht direkt checkbar`}</div>
+  <div class="live"><h4>Letzte Aufnahmen</h4><div class="lrows">${cur.turns.slice(-8).reverse().map(t=>`<div class="lr" style="--pc:${colorOf(P[t.p].id)}"><i></i><b>${esc(P[t.p].name)}</b><span>${t.darts.map(lab).join(' · ')}</span><em class="${t.bust?'bust':''}">${t.ok?'✓ Gecheckt':t.bust?'Überworfen':'Rest '+t.rest}</em></div>`).join('')||'<div class="note">Noch keine Aufnahme.</div>'}</div></div>
+  ${inputHTML(cur.turn,cur.turn.length?cur.turn:(last&&!done?last.darts:[]),canUndo,colorOf(P[cur.turn.length?cur.p:(last?last.p:cur.p)].id))}
+  ${done?`<div class="over"><div class="card">
+    <h2>${!cur.win.length?'Keiner hat ausgecheckt':P.length===1?'Checkout geschafft!':cur.win.length>1?'Unentschieden!':esc(P[cur.win[0]].name)+' gewinnt!'}</h2>
+    <p>${cur.win.length?T+' gecheckt mit '+P[cur.win[0]].darts+' Pfeilen.':T+' war diesmal zu schwer.'}</p>
+    <div class="scroll"><table><thead><tr><th>Spieler</th><th>Ergebnis</th><th>Pfeile</th></tr></thead><tbody>
+    ${P.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.ok?'✓ Gecheckt':'✗ Rest '+p.sc}</td><td>${p.darts}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note" style="margin-top:12px">${g.savedId?'In der Statistik gespeichert.':'Wird gespeichert …'}</p>
+    <div class="btns"><button class="ghost" id="undo2">↶ Letzten Pfeil zurück</button><button class="ghost" id="setupBtn">Neues Spiel</button><button class="ghost" id="same">Gleiche Zahl nochmal</button><button class="main" id="rematch">Neue Zahl</button></div>
+  </div></div>`:''}`;
+  if(way){const f=way[0];app.querySelectorAll(`#board [data-bs="${f.s}"][data-bm="${f.m}"]`).forEach(e=>e.classList.add('tg'))}
+  bindInput(3-left,throwCo,()=>{g.throws.pop();S.mod=1;if(g.savedId&&!replayCo(g).cur.done){delCo(g.savedId);g.savedId=null}render()});
+  on('rematch',()=>{S.g={...g,target:genCo(),throws:[],savedId:null};render()});
+  on('same',()=>{S.g={...g,throws:[],savedId:null};render()});
+  on('setupBtn',()=>{S.g=null;S.tab='spiel';render()});
+}
+function throwCo(d){
+  const g=S.g;if(replayCo(g).cur.done)return;
+  const pl=replayCo(g).cur.p;g.throws.push(d);S.mod=1;
+  const r=replayCo(g),P=r.P[pl],t=r.cur.turns[r.cur.turns.length-1];
+  const mine=t&&t.p===pl&&t.darts[t.darts.length-1]===d;
+  if(mine&&t.ok){happySound();toast('Gecheckt!',P.name+' · '+P.darts+' Pfeile')}
+  else if(mine&&t.bust)toast('Überworfen',P.name+' bleibt auf '+P.sc);
+  if(r.cur.done&&!g.savedId){const id=uid();g.savedId=id;const w=r.cur.win.map(i=>r.P[i]);
+    speak(!w.length?(S.voice==='de'?'Keiner hat gecheckt.':'Nobody checked out.'):w.length>1?(S.voice==='de'?'Unentschieden!':'It\'s a tie!'):(S.voice==='de'?`${w[0].name} gewinnt mit ${w[0].darts} Pfeilen.`:`${w[0].name} wins in ${w[0].darts} darts.`));
+    addCo(id,{at:Date.now(),target:r.T,winner:r.P.length>1&&w.length===1?w[0].id:'',players:r.P.map(p=>({id:p.id,name:p.name,ok:p.ok,darts:p.darts,rest:p.ok?0:p.sc}))})}
 }
 
 /* ---- Zielfelder-Training: die App gibt 20 Felder vor (Single, Double, Triple, optional Bull), alle Spieler werfen dieselben ---- */
