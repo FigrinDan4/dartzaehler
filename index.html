@@ -87,7 +87,7 @@ button:disabled{cursor:default}
 @keyframes pin{from{r:9;opacity:.2}}
 @media(prefers-reduced-motion:reduce){.mk.new circle{animation:none}}
 .brow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.mod.wmb{grid-column:1/-1;background:color-mix(in srgb,var(--gold) 18%,var(--panel));border-color:color-mix(in srgb,var(--gold) 55%,var(--line));font-weight:700}.mod.wmb small{color:var(--mute);font-weight:500;margin-left:6px}.mods .mod.wmb{flex-basis:100%}
+.quick{grid-column:1/-1;display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}.mod.wmb{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;background:color-mix(in srgb,var(--gold) 18%,var(--panel));border-color:color-mix(in srgb,var(--gold) 55%,var(--line));font-weight:700}.mod.wmb small{color:var(--mute);font-weight:500;font-size:12px}.mods .mod.wmb{flex-basis:100%}
 .mod{border-radius:12px;min-height:50px;font-weight:600;background:var(--panel);border:2px solid var(--line)}
 .mod.d.sel{background:var(--green);border-color:var(--green);color:#fff}
 .mod.t.sel{background:var(--red);border-color:var(--red);color:#fff}
@@ -403,6 +403,8 @@ const BOARD=(()=>{
   return o;
 })();
 const app=document.getElementById('app');
+/* Schnelltasten im 501-Modus (nur Einzelfelder) */
+const QUICK=[{l:'🧺 Waschmaschine',d:[1,5,20]},{l:'45',d:[20,20,5]},{l:'41',d:[20,20,1]}],QANG={20:-90,1:-72,5:-108};
 let toastTimer;
 /* Soundeffekte, per Web Audio erzeugt */
 let actx=null;
@@ -537,7 +539,7 @@ function renderSetup(el){
       ${newPlayerField('np1')}
     </fieldset>
     <fieldset><legend>Spielmodus</legend><div class="seg">${segBtn('mode','x01','501 / X01')}${segBtn('mode','atc','Around the Clock')}${segBtn('mode','ziel','Zielfelder-Training')}${segBtn('mode','co','Checkout')}</div></fieldset>
-    ${su.mode==='co'?`<fieldset><legend>Checkout</legend><p class="note">Die App gibt eine Zahl zwischen 80 und 120 vor. Jeder hat ${CO_DARTS} Pfeile, also 4 Aufnahmen, um sie mit Double Out auszuchecken. Überworfen heißt zurück auf den Stand vor der Aufnahme. Es gewinnt, wer mit den wenigsten Pfeilen checkt. Geht auch allein.</p></fieldset>`:su.mode==='ziel'?`<fieldset><legend>Zielfelder-Training</legend><div class="seg">${segBtn('bull',true,'mit Bull')}${segBtn('bull',false,'ohne Bull')}</div>
+    ${su.mode==='co'?`<fieldset><legend>Checkout zum Aufwärmen</legend><p class="note">Es werden ${CO_ROUNDS} Runden gespielt. Jede Runde gibt die App eine neue Zahl zwischen 80 und 120 vor, jeder hat ${CO_DARTS} Pfeile (4 Aufnahmen), um sie mit Double Out auszuchecken. Überworfen heißt zurück auf den Stand vor der Aufnahme. Es gewinnt, wer die meisten Checkouts schafft, bei Gleichstand wer insgesamt weniger Pfeile gebraucht hat. Geht auch allein.</p></fieldset>`:su.mode==='ziel'?`<fieldset><legend>Zielfelder-Training</legend><div class="seg">${segBtn('bull',true,'mit Bull')}${segBtn('bull',false,'ohne Bull')}</div>
       <p class="note">Die App gibt ${ZN} Felder vor, gemischt aus Single, Double und Triple. Jeder wirft auf dieselben Felder und hat pro Feld 3 Versuche. Wer trifft, ist sofort fertig und der Nächste ist dran. Nur genau das vorgegebene Feld zählt: Single 1 Punkt, Double 2, Triple 3, Single Bull 2, Bullseye 3. Geht auch allein.</p></fieldset>`:su.mode==='atc'?`<fieldset><legend>Around the Clock</legend><div class="seg">${segBtn('bull',true,'1 bis 20 + Bull')}${segBtn('bull',false,'1 bis 20')}</div>
       <p class="note">Alle werfen die Zahlen der Reihe nach, jeder hat pro Zahl 3 Pfeile, danach kommt die nächste Zahl. Punkte: Single 1, Double 2, Triple 3 (Bull: 25 = 1, Bullseye = 2). Wer am Ende die meisten Punkte hat, gewinnt.</p></fieldset>`:`
     <div class="two">
@@ -559,7 +561,7 @@ function renderSetup(el){
   bindNewPlayer('np1',id=>{if(id&&su.sel.length<8)su.sel.push(id)});
   on('go',()=>{
     const players=su.sel.map(id=>({id,name:store.players.find(p=>p.id===id).name}));
-    S.g=su.mode==='atc'?{mode:'atc',players,bull:su.bull,throws:[],savedId:null}:su.mode==='co'?{mode:'co',players,target:genCo(),throws:[],savedId:null}:su.mode==='ziel'?{mode:'ziel',players,bull:su.bull,targets:genTargets(su.bull),throws:[],savedId:null}:{players,start:su.start,dout:su.dout,setsToWin:su.sets,legsPerSet:su.legs,legList:[[]],savedId:null};S.mod=1;S.tab='spiel';render();
+    S.g=su.mode==='atc'?{mode:'atc',players,bull:su.bull,throws:[],savedId:null}:su.mode==='co'?{mode:'co',players,targets:genCoList(),throws:[],savedId:null}:su.mode==='ziel'?{mode:'ziel',players,bull:su.bull,targets:genTargets(su.bull),throws:[],savedId:null}:{players,start:su.start,dout:su.dout,setsToWin:su.sets,legsPerSet:su.legs,legList:[[]],savedId:null};S.mod=1;S.tab='spiel';render();
   });
 }
 
@@ -578,7 +580,7 @@ function career(){
 }
 function zielBest(id){let b=null;store.ziel.forEach(x=>{const p=(x.players||[]).find(p=>p.id===id);if(p&&(x.n||20)===ZN&&(b===null||p.pts>b))b=p.pts});return b}
 function atcBest(id){let b=null;store.atc.forEach(x=>{if(x.v!==2)return;const p=(x.players||[]).find(p=>p.id===id);if(p&&(b===null||p.pts>b))b=p.pts});return b}
-function coStat(id){let ok=0,n=0,best=0;store.co.forEach(x=>{const p=(x.players||[]).find(p=>p.id===id);if(p){n++;if(p.ok){ok++;if(!best||p.darts<best)best=p.darts}}});return n?ok+' / '+n:'–'}
+function coStat(id){let ok=0,n=0;store.co.forEach(x=>{const p=(x.players||[]).find(p=>p.id===id);if(p){if(x.v===2){n+=(x.targets||[]).length;ok+=p.okN||0}else{n++;if(p.ok)ok++}}});return n?ok+' / '+n:'–'}
 function records(){
   const R=[['bestLeg','Bestes Leg-Average',v=>v.toFixed(1),1],['minDarts','Kürzestes Leg',v=>v+' Pfeile',-1],['best','Höchstes Finish',v=>v,1],
     ['avg','Bester Match-Average',v=>v.toFixed(1),1],['n180','Meiste 180 in einem Match',v=>v,1],['nwm','Meiste Waschmaschinen in einem Match',v=>v,1]];
@@ -628,7 +630,7 @@ function cleanMatch(x){return{at:N(x.at),start:N(x.start)||501,dout:!!x.dout,set
 const catClean=c=>{const r={};['s','d','t','b'].forEach(k=>{const v=c&&c[k];r[k]=[N(v&&v[0]),N(v&&v[1])]});return r};
 function cleanZiel(x){return{at:N(x.at),bull:!!x.bull,n:N(x.n)||20,winner:ID(x.winner),players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),pts:N(p.pts),hits:N(p.hits),darts:N(p.darts),first:N(p.first),cat:catClean(p.cat)}))}}
 function cleanAtc(x){const r={at:N(x.at),bull:!!x.bull,winner:ID(x.winner),players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),darts:N(p.darts),hits:N(p.hits),reached:N(p.reached),total:N(p.total),pts:N(p.pts)}))};if(x.v===2)r.v=2;return r}
-function cleanCo(x){return{at:N(x.at),target:N(x.target),winner:ID(x.winner),players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),ok:!!p.ok,darts:N(p.darts),rest:N(p.rest)}))}}
+function cleanCo(x){const r={at:N(x.at),target:N(x.target),winner:ID(x.winner),players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),ok:!!p.ok,okN:N(p.okN),darts:N(p.darts),rest:N(p.rest),res:(p.res||[]).slice(0,10).map(N)}))};if(x.v===2){r.v=2;r.targets=(x.targets||[]).slice(0,10).map(N)}return r}
 async function importData(file){
   let d;try{d=JSON.parse(await file.text())}catch(e){store.err='Die Datei ist keine gültige Sicherung.';render();return}
   if(!d||d.app!=='dartzaehler'){store.err='Die Datei ist keine Dartzähler-Sicherung.';render();return}
@@ -719,8 +721,8 @@ function renderStats(el){
       <div><button class="x ${S.confirm==='a'+x.id?'warn':''}" data-dela="${x.id}">${S.confirm==='a'+x.id?'Wirklich löschen?':'Spiel löschen'}</button></div>
     </div>`).join('')}
     ${store.co.map(x=>`<div class="match">
-      <div class="h"><span>${fmt(x.at)}</span><span>Checkout ${x.target}</span></div>
-      ${(x.players||[]).map(p=>`<div class="mr ${x.winner===p.id?'win':''}"><span class="nm">${esc(p.name)}</span><span class="a">${p.ok?'✓ gecheckt':'✗ Rest '+p.rest}</span><span class="s">${p.darts} P.</span></div>`).join('')}
+      <div class="h"><span>${fmt(x.at)}</span><span>Checkout ${x.v===2?'· '+x.targets.join(', '):x.target}</span></div>
+      ${(x.players||[]).map(p=>`<div class="mr ${x.winner===p.id?'win':''}"><span class="nm">${esc(p.name)}</span><span class="a">${x.v===2?p.okN+' / '+x.targets.length+' Checkouts':p.ok?'✓ gecheckt':'✗ Rest '+p.rest}</span><span class="s">${p.darts} P.</span></div>`).join('')}
       <div><button class="x ${S.confirm==='c'+x.id?'warn':''}" data-delc="${x.id}">${S.confirm==='c'+x.id?'Wirklich löschen?':'Spiel löschen'}</button></div>
     </div>`).join('')}
     ${store.ziel.map(x=>`<div class="match">
@@ -833,9 +835,11 @@ function renderGame(){
     if(g.savedId&&replay(g).champ<0){delMatch(g.savedId);g.savedId=null}render()};
   bindInput(cur.turn.length,throwDart,undo);
   /* Schnelleingabe Waschmaschine: Single 1, 5, 20 nacheinander; stoppt, falls die Aufnahme vorher endet (z. B. überworfen) */
-  on('wmBtn',()=>{const W=[[1,-72],[5,-108],[20,-90]];
-    for(let i=0;i<3;i++){const[s,a]=W[i],r=replay(S.g);if(r.cur.winner>=0||r.cur.turn.length!==i)break;
-      throwDart({s,m:1,x:Math.round(74*Math.cos(a*Math.PI/180)*10)/10,y:Math.round(74*Math.sin(a*Math.PI/180)*10)/10})}
+  app.querySelectorAll('[data-quick]').forEach(b=>b.onclick=()=>{const q=QUICK[+b.dataset.quick],used={};
+    for(let i=0;i<3;i++){const s=q.d[i],r=replay(S.g);if(r.cur.winner>=0||r.cur.turn.length!==i)break;
+      /* Pin ins Single-Feld; zweiter Pfeil in dieselbe Zahl landet im inneren Single */
+      const a=QANG[s]*Math.PI/180,rad=used[s]?36:74;used[s]=1;
+      throwDart({s,m:1,x:Math.round(rad*Math.cos(a)*10)/10,y:Math.round(rad*Math.sin(a)*10)/10})}
     render()});
   on('next',()=>{g.legList.push([]);render()});
   on('rematch',()=>{S.g={...g,legList:[[]],savedId:null};render()});
@@ -845,7 +849,7 @@ function renderGame(){
 
 /* ---- Eingabe (Board oder Tasten), gemeinsam für alle Spielmodi ---- */
 function inputHTML(turn,shown,canUndo,pin,wmOk){
-  const wmb=wmOk===undefined?'':`<button class="mod wmb" id="wmBtn" ${wmOk?'':'disabled'} title="Trägt Single 1, Single 5 und Single 20 ein">🧺 Waschmaschine <small>1 · 5 · 20</small></button>`;
+  const wmb=wmOk===undefined?'':`<div class="quick">${QUICK.map((q,i)=>`<button class="mod wmb" data-quick="${i}" ${i?'':'id="wmBtn"'} ${wmOk?'':'disabled'} title="Trägt ${q.d.map(s=>'Single '+s).join(', ')} ein">${q.l} <small>${q.d.join(' · ')}</small></button>`).join('')}</div>`;
   return S.input==='keys'?`<div class="pad ${S.mod===2?'dbl':S.mod===3?'tri':''}">
     <div class="mods"><button class="mod d ${S.mod===2?'sel':''}" data-mod="2">Double</button><button class="mod t ${S.mod===3?'sel':''}" data-mod="3">Triple</button><button class="mod" id="sw">Board</button><button class="mod u" id="undo" ${canUndo?'':'disabled'}>↶ Zurück</button>${wmb}</div>
     <div class="keys">${Array.from({length:20},(_,i)=>`<button class="k" data-s="${i+1}">${i+1}</button>`).join('')}
@@ -933,70 +937,80 @@ function throwATC(d){
     addAtc(id,{at:Date.now(),v:2,bull:!!g.bull,winner:r.P.length>1&&w.length===1?w[0].id:'',players:r.P.map(p=>({id:p.id,name:p.name,pts:p.pts,darts:p.darts,hits:p.hits,total:r.seq.length}))})}
 }
 
-/* ---- Checkout-Training: die App gibt eine Zahl zwischen 80 und 120 vor, jeder hat 12 Pfeile (4 Aufnahmen), um sie mit Double Out zu checken ---- */
-const CO_DARTS=12,genCo=()=>80+Math.floor(Math.random()*41);
+/* ---- Checkout-Training zum Aufwärmen: 5 Runden, jede Runde eine neue Zahl zwischen 80 und 120.
+   Jeder hat pro Runde 12 Pfeile (4 Aufnahmen), Double Out. Sieger: meiste Checkouts, bei Gleichstand weniger Pfeile insgesamt. ---- */
+const CO_DARTS=12,CO_ROUNDS=5,genCo=()=>80+Math.floor(Math.random()*41);
+const genCoList=()=>Array.from({length:CO_ROUNDS},genCo);
 function replayCo(g){
-  const n=g.players.length,T=g.target;
-  const P=g.players.map(pl=>({id:pl.id,name:pl.name,sc:T,darts:0,ok:false,fin:false}));
-  let p=0,turn=[],from=T;const turns=[];
-  const next=()=>{for(let k=1;k<=n;k++){const q=(p+k)%n;if(!P[q].fin){p=q;from=P[q].sc;return}}};
-  for(const d of g.throws){const pl=P[p];if(pl.fin)break;
+  const n=g.players.length,TT=g.targets;
+  const P=g.players.map(pl=>({id:pl.id,name:pl.name,okN:0,total:0,res:[]}));
+  let ri=0,R,p,turn=[],from;const turns=[];
+  const start=()=>{R=P.map(()=>({sc:TT[ri],darts:0,ok:false,fin:false}));p=ri%n;from=TT[ri];turn=[]};
+  const next=()=>{for(let k=1;k<=n;k++){const q=(p+k)%n;if(!R[q].fin){p=q;from=R[q].sc;return true}}return false};
+  start();
+  for(const d of g.throws){if(ri>=TT.length)break;const pl=R[p];
     pl.darts++;turn.push(d);const nw=pl.sc-val(d);let end=false,bust=false;
     if(nw<0||nw===1||(nw===0&&d.m!==2)){pl.sc=from;end=bust=true}
     else{pl.sc=nw;if(nw===0){pl.ok=true;end=true}else if(turn.length===3)end=true}
     if(pl.darts>=CO_DARTS)end=true;
-    if(end){if(pl.ok||pl.darts>=CO_DARTS)pl.fin=true;turns.push({p,darts:turn,bust,ok:pl.ok&&nw===0,rest:pl.sc});turn=[];next()}}
-  const done=P.every(x=>x.fin);let win=[];
-  if(done){const ok=P.filter(x=>x.ok);if(ok.length){const m=Math.min(...ok.map(x=>x.darts));P.forEach((x,i)=>{if(x.ok&&x.darts===m)win.push(i)})}}
-  return {P,T,cur:{p,turn,turns,done,win}};
+    if(end){if(pl.ok||pl.darts>=CO_DARTS)pl.fin=true;turns.push({p,round:ri,darts:turn,bust,ok:pl.ok&&nw===0,rest:pl.sc});turn=[];
+      if(!next()){R.forEach((r,i)=>{P[i].res.push(r.ok?r.darts:0);P[i].total+=r.darts;if(r.ok)P[i].okN++});ri++;if(ri<TT.length)start()}}}
+  const done=ri>=TT.length;let win=[];
+  if(done){const better=(a,b)=>a.okN!==b.okN?a.okN>b.okN:a.total<b.total;
+    P.forEach((x,i)=>{if(!win.length||better(x,P[win[0]]))win=[i];else if(x.okN===P[win[0]].okN&&x.total===P[win[0]].total)win.push(i)});
+    if(!P[win[0]].okN)win=[]}
+  return {P,R:done?null:R,T:done?null:TT[ri],ri,cur:{p,turn,turns,done,win}};
 }
 function renderCo(){
-  const g=S.g,{P,T,cur}=replayCo(g),done=cur.done,last=cur.turns[cur.turns.length-1];
-  const me=P[cur.p],canUndo=g.throws.length>0,left=Math.min(3-cur.turn.length,CO_DARTS-me.darts);
-  const way=done?null:checkout(me.sc,left,true);
+  const g=S.g,{P,R,T,ri,cur}=replayCo(g),done=cur.done,last=cur.turns[cur.turns.length-1];
+  const me=done?null:R[cur.p],meP=P[cur.p],canUndo=g.throws.length>0,left=done?0:Math.min(3-cur.turn.length,CO_DARTS-me.darts);
+  const way=done?null:checkout(me.sc,left,true),N_=g.targets.length;
+  const cell=(p,i)=>i<p.res.length?(p.res[i]?'✓ '+p.res[i]:'✗'):'';
   app.innerHTML=`
   <div class="top game"><div class="brand"><h1>Dartzähler Keller Buchleiten</h1><small>© created by Anzi</small></div>
-    <span class="info">Checkout ${T}<br>${CO_DARTS} Pfeile · Double Out</span>
+    <span class="info">Checkout · ${done?N_+' Runden':'Runde '+(ri+1)+' von '+N_}<br>${CO_DARTS} Pfeile je Runde · Double Out</span>
     <button class="ghost" id="voice">${voiceLabel()}</button><button class="ghost" id="menu">Menü</button>
     <button class="ghost ${S.confirm==='quit'?'warn':''}" id="quit">${S.confirm==='quit'?'Wirklich?':'Ende'}</button></div>
-  ${done?'':`<div class="banner" style="--pc:${colorOf(me.id)}"><div class="bn"><i></i>${esc(me.name)}</div><div class="bs num">${me.sc}</div>
-    <div class="bc">Pfeil ${me.darts+1} von ${CO_DARTS}${way?` · <b>${way.map(lab).join(' · ')}</b>`:''}</div></div>`}
-  <div class="ztgt"><span>Checkout</span><b class="num">${T}</b><em>${CO_DARTS} Pfeile pro Spieler · Double Out</em></div>
-  <div class="players ${P.length>2?'many':''}">${P.map((p,i)=>`<div class="pc ${i===cur.p&&!done?'on':''}" style="--pc:${colorOf(p.id)}">
+  ${done?'':`<div class="banner" style="--pc:${colorOf(meP.id)}"><div class="bn"><i></i>${esc(meP.name)}</div><div class="bs num">${me.sc}</div>
+    <div class="bc">Runde ${ri+1}/${N_} · Checkout ${T} · Pfeil ${me.darts+1} von ${CO_DARTS}${way?` · <b>${way.map(lab).join(' · ')}</b>`:''}</div></div>
+  <div class="ztgt"><span>Runde ${ri+1} von ${N_}</span><b class="num">${T}</b><em>${CO_DARTS} Pfeile · Double Out</em></div>`}
+  <div class="players ${P.length>2?'many':''}">${P.map((p,i)=>{const r=R&&R[i];return `<div class="pc ${i===cur.p&&!done?'on':''}" style="--pc:${colorOf(p.id)}">
       <div class="nm"><i></i>${esc(p.name)}</div>
-      <div class="sc num">${p.ok?'✓':p.sc}</div>
-      <div class="prog"><b style="width:${p.darts/CO_DARTS*100}%"></b></div>
-      <div class="meta"><span>${p.ok?'Gecheckt mit '+p.darts+' Pfeilen':p.fin?'Nicht geschafft':'Pfeil '+Math.min(p.darts+1,CO_DARTS)+' von '+CO_DARTS}</span></div>
-    </div>`).join('')}</div>
+      <div class="sc num">${!r?p.okN+'/'+N_:r.ok?'✓':r.sc}</div>
+      <div class="prog"><b style="width:${r?r.darts/CO_DARTS*100:100}%"></b></div>
+      <div class="meta"><span>${p.okN} ${p.okN===1?'Checkout':'Checkouts'}</span><span>${r?(r.ok?'gecheckt mit '+r.darts:r.fin?'nicht geschafft':'Pfeil '+Math.min(r.darts+1,CO_DARTS)+'/'+CO_DARTS):''}</span></div>
+    </div>`}).join('')}</div>
   <div class="turn">${[0,1,2].map(i=>{const d=cur.turn[i];return `<div class="slot num ${d?'f':''} ${d&&d.m===3?'t':''} ${d&&d.m===2?'d':''}">${d?lab(d):''}</div>`}).join('')}
     <div class="sum"><span class="num">${done?'–':me.darts}</span>von ${CO_DARTS}</div></div>
-  <div class="hint">${done?'':way?`Weg: <span class="co">${way.map(lab).join(' · ')}</span>`:`${esc(me.name)} braucht ${me.sc}, mit ${left} ${left===1?'Pfeil':'Pfeilen'} nicht direkt checkbar`}</div>
-  <div class="live"><h4>Letzte Aufnahmen</h4><div class="lrows">${cur.turns.slice(-8).reverse().map(t=>`<div class="lr" style="--pc:${colorOf(P[t.p].id)}"><i></i><b>${esc(P[t.p].name)}</b><span>${t.darts.map(lab).join(' · ')}</span><em class="${t.bust?'bust':''}">${t.ok?'✓ Gecheckt':t.bust?'Überworfen':'Rest '+t.rest}</em></div>`).join('')||'<div class="note">Noch keine Aufnahme.</div>'}</div></div>
-  ${inputHTML(cur.turn,cur.turn.length?cur.turn:(last&&!done?last.darts:[]),canUndo,colorOf(P[cur.turn.length?cur.p:(last?last.p:cur.p)].id))}
+  <div class="hint">${done?'':way?`Weg: <span class="co">${way.map(lab).join(' · ')}</span>`:`${esc(meP.name)} braucht ${me.sc}, mit ${left} ${left===1?'Pfeil':'Pfeilen'} nicht direkt checkbar`}</div>
+  <div class="live"><h4>Runden: ${g.targets.map((t,i)=>i===ri&&!done?'<b>'+t+'</b>':t).join(' · ')}</h4><div class="lrows">${P.map(p=>`<div class="lr" style="--pc:${colorOf(p.id)}"><i></i><b>${esc(p.name)}</b><span>${g.targets.map((t,i)=>cell(p,i)||'·').join('  ')}</span><em>${p.okN} / ${N_}</em></div>`).join('')}</div>
+    <h4>Letzte Aufnahmen</h4><div class="lrows">${cur.turns.slice(-6).reverse().map(t=>`<div class="lr" style="--pc:${colorOf(P[t.p].id)}"><i></i><b>${esc(P[t.p].name)}</b><span>${t.darts.map(lab).join(' · ')}</span><em class="${t.bust?'bust':''}">${t.ok?'✓ Gecheckt':t.bust?'Überworfen':'Rest '+t.rest}</em></div>`).join('')||'<div class="note">Noch keine Aufnahme.</div>'}</div></div>
+  ${inputHTML(cur.turn,cur.turn.length?cur.turn:(last&&!done&&last.round===ri?last.darts:[]),canUndo,colorOf(P[cur.turn.length?cur.p:(last?last.p:cur.p)].id))}
   ${done?`<div class="over"><div class="card">
-    <h2>${!cur.win.length?'Keiner hat ausgecheckt':P.length===1?'Checkout geschafft!':cur.win.length>1?'Unentschieden!':esc(P[cur.win[0]].name)+' gewinnt!'}</h2>
-    <p>${cur.win.length?T+' gecheckt mit '+P[cur.win[0]].darts+' Pfeilen.':T+' war diesmal zu schwer.'}</p>
-    <div class="scroll"><table><thead><tr><th>Spieler</th><th>Ergebnis</th><th>Pfeile</th></tr></thead><tbody>
-    ${P.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.ok?'✓ Gecheckt':'✗ Rest '+p.sc}</td><td>${p.darts}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note" style="margin-top:12px">${g.savedId?'In der Statistik gespeichert.':'Wird gespeichert …'}</p>
-    <div class="btns"><button class="ghost" id="undo2">↶ Letzten Pfeil zurück</button><button class="ghost" id="setupBtn">Neues Spiel</button><button class="ghost" id="same">Gleiche Zahl nochmal</button><button class="main" id="rematch">Neue Zahl</button></div>
+    <h2>${!cur.win.length?'Keiner hat ausgecheckt':P.length===1?'Aufwärmen beendet!':cur.win.length>1?'Unentschieden!':esc(P[cur.win[0]].name)+' gewinnt!'}</h2>
+    <p>${cur.win.length?P[cur.win[0]].okN+' von '+N_+' Checkouts, '+P[cur.win[0]].total+' Pfeile insgesamt.':'Diesmal hat keiner gecheckt.'}</p>
+    <div class="scroll"><table><thead><tr><th>Spieler</th>${g.targets.map(t=>`<th>${t}</th>`).join('')}<th>Checkouts</th><th>Pfeile</th></tr></thead><tbody>
+    ${P.map(p=>`<tr><td>${esc(p.name)}</td>${g.targets.map((t,i)=>`<td>${cell(p,i)}</td>`).join('')}<td>${p.okN} / ${N_}</td><td>${p.total}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note" style="margin-top:12px">✓ 5 = in 5 Pfeilen gecheckt. Bei gleich vielen Checkouts gewinnt, wer insgesamt weniger Pfeile gebraucht hat. ${g.savedId?'In der Statistik gespeichert.':'Wird gespeichert …'}</p>
+    <div class="btns"><button class="ghost" id="undo2">↶ Letzten Pfeil zurück</button><button class="ghost" id="setupBtn">Neues Spiel</button><button class="ghost" id="same">Gleiche Zahlen nochmal</button><button class="main" id="rematch">Neue Zahlen</button></div>
   </div></div>`:''}`;
   if(way){const f=way[0];app.querySelectorAll(`#board [data-bs="${f.s}"][data-bm="${f.m}"]`).forEach(e=>e.classList.add('tg'))}
   bindInput(3-left,throwCo,()=>{g.throws.pop();S.mod=1;if(g.savedId&&!replayCo(g).cur.done){delCo(g.savedId);g.savedId=null}render()});
-  on('rematch',()=>{S.g={...g,target:genCo(),throws:[],savedId:null};render()});
+  on('rematch',()=>{S.g={...g,targets:genCoList(),throws:[],savedId:null};render()});
   on('same',()=>{S.g={...g,throws:[],savedId:null};render()});
   on('setupBtn',()=>{S.g=null;S.tab='spiel';render()});
 }
 function throwCo(d){
-  const g=S.g;if(replayCo(g).cur.done)return;
-  const pl=replayCo(g).cur.p;g.throws.push(d);S.mod=1;
-  const r=replayCo(g),P=r.P[pl],t=r.cur.turns[r.cur.turns.length-1];
-  const mine=t&&t.p===pl&&t.darts[t.darts.length-1]===d;
-  if(mine&&t.ok){happySound();toast('Gecheckt!',P.name+' · '+P.darts+' Pfeile')}
-  else if(mine&&t.bust)toast('Überworfen',P.name+' bleibt auf '+P.sc);
+  const g=S.g,b4=replayCo(g);if(b4.cur.done)return;
+  const pl=b4.cur.p,ri=b4.ri;g.throws.push(d);S.mod=1;
+  const r=replayCo(g),t=r.cur.turns[r.cur.turns.length-1],name=r.P[pl].name;
+  const mine=t&&t.p===pl&&t.round===ri&&t.darts[t.darts.length-1]===d;
+  if(mine&&t.ok){happySound();toast('Gecheckt!',name+' · '+t.darts.length+(t.darts.length===1?' Pfeil':' Pfeile')+' in dieser Aufnahme')}
+  else if(mine&&t.bust)toast('Überworfen',name+' bleibt auf '+t.rest);
+  if(!r.cur.done&&r.ri>ri)setTimeout(()=>toast('Runde '+(r.ri+1)+' von '+g.targets.length,'Neue Zahl: '+r.T),mine&&t.ok?1600:0);
   if(r.cur.done&&!g.savedId){const id=uid();g.savedId=id;const w=r.cur.win.map(i=>r.P[i]);
-    speak(!w.length?(S.voice==='de'?'Keiner hat gecheckt.':'Nobody checked out.'):w.length>1?(S.voice==='de'?'Unentschieden!':'It\'s a tie!'):(S.voice==='de'?`${w[0].name} gewinnt mit ${w[0].darts} Pfeilen.`:`${w[0].name} wins in ${w[0].darts} darts.`));
-    addCo(id,{at:Date.now(),target:r.T,winner:r.P.length>1&&w.length===1?w[0].id:'',players:r.P.map(p=>({id:p.id,name:p.name,ok:p.ok,darts:p.darts,rest:p.ok?0:p.sc}))})}
+    speak(!w.length?(S.voice==='de'?'Keiner hat gecheckt.':'Nobody checked out.'):w.length>1?(S.voice==='de'?'Unentschieden!':'It\'s a tie!'):(S.voice==='de'?`${w[0].name} gewinnt mit ${w[0].okN} Checkouts.`:`${w[0].name} wins with ${w[0].okN} checkouts.`));
+    addCo(id,{at:Date.now(),v:2,targets:g.targets.slice(),winner:r.P.length>1&&w.length===1?w[0].id:'',players:r.P.map(p=>({id:p.id,name:p.name,okN:p.okN,darts:p.total,res:p.res}))})}
 }
 
 /* ---- Zielfelder-Training: die App gibt 20 Felder vor (Single, Double, Triple, optional Bull), alle Spieler werfen dieselben ---- */
