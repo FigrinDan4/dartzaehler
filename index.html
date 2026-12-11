@@ -87,7 +87,7 @@ button:disabled{cursor:default}
 @keyframes pin{from{r:9;opacity:.2}}
 @media(prefers-reduced-motion:reduce){.mk.new circle{animation:none}}
 .brow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.quick{grid-column:1/-1;display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}.mod.wmb{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;background:color-mix(in srgb,var(--gold) 18%,var(--panel));border-color:color-mix(in srgb,var(--gold) 55%,var(--line));font-weight:700}.mod.wmb small{color:var(--mute);font-weight:500;font-size:12px}.mods .mod.wmb{flex-basis:100%}
+.quick{grid-column:1/-1;display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px}.mod.wmb{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;background:color-mix(in srgb,var(--gold) 18%,var(--panel));border-color:color-mix(in srgb,var(--gold) 55%,var(--line));font-weight:700}.mod.wmb small{color:var(--mute);font-weight:500;font-size:12px}.mods .mod.wmb{flex-basis:100%}
 .mod{border-radius:12px;min-height:50px;font-weight:600;background:var(--panel);border:2px solid var(--line)}
 .mod.d.sel{background:var(--green);border-color:var(--green);color:#fff}
 .mod.t.sel{background:var(--red);border-color:var(--red);color:#fff}
@@ -404,7 +404,7 @@ const BOARD=(()=>{
 })();
 const app=document.getElementById('app');
 /* Schnelltasten im 501-Modus (nur Einzelfelder) */
-const QUICK=[{l:'🧺 Waschmaschine',d:[1,5,20]},{l:'45',d:[20,20,5]},{l:'41',d:[20,20,1]}],QANG={20:-90,1:-72,5:-108};
+const QUICK=[{l:'45',d:[20,20,5]},{l:'🧺 Waschmaschine',d:[1,5,20],wm:1},{l:'41',d:[20,20,1]}],QANG={20:-90,1:-72,5:-108};
 let toastTimer;
 /* Soundeffekte, per Web Audio erzeugt */
 let actx=null;
@@ -849,7 +849,7 @@ function renderGame(){
 
 /* ---- Eingabe (Board oder Tasten), gemeinsam für alle Spielmodi ---- */
 function inputHTML(turn,shown,canUndo,pin,wmOk){
-  const wmb=wmOk===undefined?'':`<div class="quick">${QUICK.map((q,i)=>`<button class="mod wmb" data-quick="${i}" ${i?'':'id="wmBtn"'} ${wmOk?'':'disabled'} title="Trägt ${q.d.map(s=>'Single '+s).join(', ')} ein">${q.l} <small>${q.d.join(' · ')}</small></button>`).join('')}</div>`;
+  const wmb=wmOk===undefined?'':`<div class="quick">${QUICK.map((q,i)=>`<button class="mod wmb" data-quick="${i}" ${q.wm?'id="wmBtn"':''} ${wmOk?'':'disabled'} title="Trägt ${q.d.map(s=>'Single '+s).join(', ')} ein">${q.l} <small>${q.d.join(' · ')}</small></button>`).join('')}</div>`;
   return S.input==='keys'?`<div class="pad ${S.mod===2?'dbl':S.mod===3?'tri':''}">
     <div class="mods"><button class="mod d ${S.mod===2?'sel':''}" data-mod="2">Double</button><button class="mod t ${S.mod===3?'sel':''}" data-mod="3">Triple</button><button class="mod" id="sw">Board</button><button class="mod u" id="undo" ${canUndo?'':'disabled'}>↶ Zurück</button>${wmb}</div>
     <div class="keys">${Array.from({length:20},(_,i)=>`<button class="k" data-s="${i+1}">${i+1}</button>`).join('')}
