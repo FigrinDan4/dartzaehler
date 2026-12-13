@@ -86,6 +86,16 @@ button:disabled{cursor:default}
 .mk.new circle{animation:pin .3s ease-out}
 @keyframes pin{from{r:9;opacity:.2}}
 @media(prefers-reduced-motion:reduce){.mk.new circle{animation:none}}
+.hh{margin:16px 0 8px;font-size:16px}
+.heats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.heat{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--pc);border-radius:14px;padding:10px 12px;display:grid;gap:8px}
+.heat .hn{font-weight:700;display:flex;align-items:center;gap:6px}.heat .hn i{width:10px;height:10px;border-radius:50%;background:var(--pc)}.heat .hn small{color:var(--mute);font-weight:400;margin-left:auto}
+.heat svg{width:100%;max-width:260px;justify-self:center;aspect-ratio:1}
+.heat .hb{opacity:.28;filter:grayscale(1)}.heat .ho{pointer-events:none}.heat .hb *{pointer-events:none}
+.htop{margin:0;padding:0;list-style:none;display:grid;gap:4px;counter-reset:h}
+.htop li{display:grid;grid-template-columns:22px 40px auto 1fr;align-items:baseline;gap:6px;counter-increment:h}
+.htop li::before{content:counter(h)'.';color:var(--mute);font-size:13px}
+.htop b{font:700 22px 'Barlow Condensed',sans-serif}.htop span{font-weight:600}.htop em{color:var(--mute);font-style:normal;font-size:12px;text-align:right}
 .brow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .quick{grid-column:1/-1;display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px}.mod.wmb{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;background:color-mix(in srgb,var(--gold) 18%,var(--panel));border-color:color-mix(in srgb,var(--gold) 55%,var(--line));font-weight:700}.mod.wmb small{color:var(--mute);font-weight:500;font-size:12px}.mods .mod.wmb{flex-basis:100%}
 .mod{border-radius:12px;min-height:50px;font-weight:600;background:var(--panel);border:2px solid var(--line)}
@@ -344,7 +354,7 @@ const spChips=sp=>SPECIALS.filter(s=>sp&&sp[s.id]).map(s=>`<span class="chip">${
 /* Spielstand wird aus der Liste aller Pfeile neu berechnet: Rückgängig ist dadurch immer exakt */
 function replay(g){
   const n=g.players.length;
-  const P=g.players.map(pl=>({id:pl.id,name:pl.name,sets:0,legsSet:0,legs:0,darts:0,points:0,high:0,best:0,sp:{},f9p:0,f9d:0,att:0,t100:0,t140:0,minDarts:0,bestLeg:0,legStats:[]}));
+  const P=g.players.map(pl=>({id:pl.id,name:pl.name,sets:0,legsSet:0,legs:0,darts:0,points:0,high:0,best:0,sp:{},f9p:0,f9d:0,att:0,t100:0,t140:0,minDarts:0,bestLeg:0,legStats:[],dl:[]}));
   let cur=null,champ=-1,setNo=1;
   g.legList.forEach((leg,li)=>{
     const sc=Array(n).fill(g.start);let p=li%n,turn=[],tStart=g.start,winner=-1;const turns=[];
@@ -360,7 +370,7 @@ function replay(g){
     };
     for(const d of leg){
       if(g.dout&&(sc[p]===50||(sc[p]<=40&&sc[p]%2===0)))P[p].att++;
-      turn.push(d);const nw=sc[p]-val(d);
+      turn.push(d);P[p].dl.push([setNo,d.s,d.m]);const nw=sc[p]-val(d);
       if(nw<0||(g.dout&&nw===1)||(nw===0&&g.dout&&d.m!==2)){sc[p]=tStart;end(true,false)}
       else if(nw===0){sc[p]=0;winner=p;end(false,true);break}
       else{sc[p]=nw;if(turn.length===3)end(false,false)}
@@ -768,7 +778,26 @@ function drawForm(el,rows,col,all){
 }
 
 const pct=(a,b)=>b?Math.round(a/b*100)+' %':'–';
-function matchStats(P,g){
+/* Heatmap: jedes Feld wird je nach Anzahl Treffer eingefärbt (gelb = wenig, rot = viel); darunter die Top 5 Zahlen */
+const HEATGEO=(()=>{const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5],P=(r,a)=>(r*Math.cos(a)).toFixed(2)+' '+(r*Math.sin(a)).toFixed(2);
+  const arc=(r1,r2,a1,a2)=>`M${P(r2,a1)}A${r2} ${r2} 0 0 1 ${P(r2,a2)}L${P(r1,a2)}A${r1} ${r1} 0 0 0 ${P(r1,a1)}Z`,o=[];
+  ORDER.forEach((n,i)=>{const a=(i*18-99)*Math.PI/180,b=(i*18-81)*Math.PI/180;
+    [[15,52,1],[52,64,3],[64,84,1],[84,96,2]].forEach(([r1,r2,m],k)=>o.push({s:n,m,d:arc(r1,r2,a,b)}))});
+  return o})();
+function heatHTML(p,D){
+  const c={},num={};let miss=0;
+  D.forEach(([,s,m])=>{if(!s){miss++;return}const k=s+'|'+m;c[k]=(c[k]||0)+1;(num[s]=num[s]||{n:0,r:{}}).n++;num[s].r[m]=(num[s].r[m]||0)+1});
+  const mx=Math.max(1,...Object.values(c)),col=v=>{const f=v/mx;return `fill="hsl(${Math.round(55-55*f)} 100% ${Math.round(58-8*f)}%)" fill-opacity="${(.35+.6*f).toFixed(2)}"`};
+  let ov='';HEATGEO.forEach(x=>{const v=x.m===1?(c[x.s+'|1']||0):(c[x.s+'|'+x.m]||0);if(v)ov+=`<path d="${x.d}" ${col(v)}/>`});
+  const b25=c['25|1']||0,b50=c['25|2']||0;if(b25)ov+=`<circle r="15" ${col(b25)}/>`;if(b50)ov+=`<circle r="7" ${col(b50)}/>`;
+  const top=Object.entries(num).sort((a,b)=>b[1].n-a[1].n).slice(0,5);
+  const rn=(s,r)=>[[3,'T'],[2,'D']].filter(([m])=>r[m]).map(([m,l])=>(s==25?(m===2?'Bull':''):l+s)+' '+r[m]+'×').filter(x=>!x.startsWith(' ')).join(', ');
+  return `<div class="heat" style="--pc:${colorOf(p.id)}"><div class="hn"><i></i>${esc(p.name)} <small>${D.length} Pfeile</small></div>
+    <svg viewBox="-115 -115 230 230" aria-hidden="true"><g class="hb">${BOARD}</g><g class="ho">${ov}</g></svg>
+    <ol class="htop">${top.map(([s,v])=>`<li><b>${s==25?'Bull':s}</b><span>${v.n} Mal</span><em>${rn(s,v.r)}</em></li>`).join('')||'<li class="note">Noch keine Pfeile.</li>'}</ol>
+    ${miss?`<p class="note">Daneben: ${miss} Mal</p>`:''}</div>`;
+}
+function matchStats(P,g,set){
   const keys=[];P.forEach(p=>p.legStats.forEach(l=>{if(!keys.some(k=>k.set===l.set&&k.leg===l.leg))keys.push({set:l.set,leg:l.leg})}));
   keys.sort((a,b)=>a.set-b.set||a.leg-b.leg);
   const sets=[...new Set(keys.map(k=>k.set))];
@@ -779,12 +808,11 @@ function matchStats(P,g){
       return `<td>${l?`<span class="${l.won?'won':''}">${avg(l.pts,l.darts)}</span>${l.won?`<small> ${l.darts} P.</small>`:l.live?'<small> läuft</small>':''}`:'–'}</td>`}).join('')}</tr>`});
     rows+=`<tr class="sub"><td>Satz ${st}</td>${P.map(p=>{const L=p.legStats.filter(x=>x.set===st);return `<td>${avg(L.reduce((a,x)=>a+x.pts,0),L.reduce((a,x)=>a+x.darts,0))}</td>`}).join('')}</tr>`;
   });
-  const M=[['Ø Match',p=>avg(p.points,p.darts)],['Ø First 9',p=>avg(p.f9p,p.f9d)],['Bestes Leg (Ø)',p=>p.bestLeg?p.bestLeg.toFixed(1):'–'],
-    ['Kürzestes Leg',p=>p.minDarts?p.minDarts+' Pfeile':'–'],...(g.dout?[['Checkout-Quote',p=>pct(p.legs,p.att)]]:[]),['Höchstes Finish',p=>p.best||'–'],
-    ['Höchste Aufnahme',p=>p.high],['100+',p=>p.t100],['140+',p=>p.t140],...SPECIALS.map(s=>[s.name,p=>p.sp[s.id]||0])];
-  rows+=M.map(([l,f],i)=>`<tr class="${i===0?'first':''}"><td>${l}</td>${P.map(p=>`<td>${f(p)}</td>`).join('')}</tr>`).join('');
+  const dset=set||0,darts=p=>p.dl.filter(x=>!dset||x[0]===dset);
   return `<div class="scroll"><table class="mt"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
-  <p class="note" style="margin:8px 0 0">Average = Punkte pro 3 Pfeile. Grün = Leg gewonnen, mit Anzahl Pfeile. Checkout-Quote = Treffer pro Pfeil auf ein Doppel.</p>`;
+  <p class="note" style="margin:8px 0 0">Average = Punkte pro 3 Pfeile. Grün = Leg gewonnen, mit Anzahl Pfeile.</p>
+  <h3 class="hh">Wohin die Pfeile gingen ${dset?'· Satz '+dset:'· ganzes Match'}</h3>
+  <div class="heats">${P.map(p=>heatHTML(p,darts(p))).join('')}</div>`;
 }
 
 function renderGame(){
@@ -821,11 +849,11 @@ function renderGame(){
       return `<span style="--pc:${colorOf(p.id)}"><i></i>${esc(p.name)} <b>${ok?avg(l.pts,l.darts):'–'}</b></span>`}).join('')}</div>
     <h4>Letzte Aufnahmen</h4><div class="lrows">${cur.turns.slice(-8).reverse().map(t=>`<div class="lr" style="--pc:${colorOf(P[t.p].id)}"><i></i><b>${esc(P[t.p].name)}</b><span>${t.darts.map(lab).join(' · ')}</span><em class="${t.bust?'bust':''}">${t.bust?'Überworfen':t.pts}</em></div>`).join('')||'<div class="note">Noch keine Aufnahme in diesem Leg.</div>'}</div></div>
   ${inputHTML(cur.turn,cur.turn.length?cur.turn:(last&&!done?last.darts:[]),canUndo,colorOf(P[cur.turn.length?cur.p:(last?last.p:cur.p)].id),!done&&!cur.turn.length)}
-  ${S.showStats&&!done?`<div class="over" id="sover"><div class="card"><h2>Match-Statistik</h2>${matchStats(P,g)}<div class="btns"><button class="main" id="sclose">Zurück zum Spiel</button></div></div></div>`:''}
+  ${S.showStats&&!done?`<div class="over" id="sover"><div class="card"><h2>Match-Statistik</h2>${matchStats(P,g,0)}<div class="btns"><button class="main" id="sclose">Zurück zum Spiel</button></div></div></div>`:''}
   ${done?`<div class="over"><div class="card">
     <h2>${champ>=0?esc(w.name)+' gewinnt das Match!':esc(w.name)+(cur.setWon?' gewinnt Satz '+cur.setNo:' gewinnt Leg '+cur.legNo)}</h2>
     <p>Checkout ${last.pts} mit ${last.darts.map(lab).join(', ')} · Sätze ${P.map(p=>p.sets).join(' : ')}${champ>=0?'':cur.setWon?'':' · Legs im Satz '+P.map(p=>p.legsSet).join(' : ')}</p>
-    ${matchStats(P,g)}
+    ${matchStats(P,g,champ>=0?0:cur.setNo)}
     ${champ>=0?`<p class="note" style="margin-top:12px">${g.savedId?(store.mode==='db'?'Match in der Statistik gespeichert.':'Match auf diesem Gerät gespeichert.'):'Wird gespeichert …'}</p>`:''}
     <div class="btns"><button class="ghost" id="undo2">↶ Letzten Pfeil zurück</button>
     ${champ>=0?'<button class="ghost" id="setupBtn">Neues Match</button><button class="main" id="rematch">Revanche</button>':`<button class="main" id="next">${cur.setWon?'Nächster Satz':'Nächstes Leg'}</button>`}</div>
