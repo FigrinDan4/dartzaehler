@@ -565,7 +565,6 @@ function renderSetup(el){
     <p class="note">Gespielt wird bis ${su.sets} ${su.sets===1?'Satz':'Sätze'} gewonnen sind, ein Satz geht an den, der zuerst ${su.legs} ${su.legs===1?'Leg':'Legs'} gewinnt.</p>`}
     <fieldset><legend>Ansage</legend><div class="seg">${[['en','Englisch'],['de','Deutsch'],['off','Stumm']].map(([k,l])=>`<button data-voice="${k}" class="${S.voice===k?'sel':''}">${l}</button>`).join('')}</div>
       ${TTS&&!ttsOff?`<div class="seg">${VOICES.map(([k,l])=>`<button data-vname="${k}" class="${S.vname===k?'sel':''}">${l}</button>`).join('')}</div><p class="note">Tippe eine Stimme an, um sie zu hören.</p>`:'<p class="note">Auf diesem Gerät wird die eingebaute Stimme verwendet. Die natürlichere Claude-Stimme gibt es in Chrome und Edge.</p>'}</fieldset>
-    <fieldset><legend>Zusatzfelder</legend><div class="splist">${SPECIALS.map(s=>`<div class="sp"><b>${esc(s.name)}</b><span>${esc(s.desc)}</span></div>`).join('')}</div></fieldset>
     <button class="main" id="go" ${su.sel.length?'':'disabled'}>${S.g?'Laufendes Spiel verwerfen und starten':su.mode==='atc'?'Around the Clock starten':su.mode==='ziel'?'Training starten':su.mode==='co'?'Checkout starten':su.mode==='ki'?'Gegen die KI starten':'Match starten'}${su.sel.length?(su.mode==='ki'?' ('+esc(store.players.find(p=>p.id===su.sel[0])?.name||'')+' gegen KI)':' ('+su.sel.length+' Spieler)'):''}</button>
   </div>`;
   el.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const id=b.dataset.pick,i=su.sel.indexOf(id);i>=0?su.sel.splice(i,1):su.sel.push(id);render()});
