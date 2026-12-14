@@ -96,6 +96,7 @@ button:disabled{cursor:default}
 .htop li{display:grid;grid-template-columns:22px 40px auto 1fr;align-items:baseline;gap:6px;counter-increment:h}
 .htop li::before{content:counter(h)'.';color:var(--mute);font-size:13px}
 .htop b{font:700 22px 'Barlow Condensed',sans-serif}.htop span{font-weight:600}.htop em{color:var(--mute);font-style:normal;font-size:12px;text-align:right}
+.kiturn .bwrap,.kiturn .keys,.kiturn .quick,.kiturn [data-mod],.kiturn .brow [data-s],.kiturn #sw{pointer-events:none;opacity:.55}
 .brow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .quick{grid-column:1/-1;display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px}.mod.wmb{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;background:color-mix(in srgb,var(--gold) 18%,var(--panel));border-color:color-mix(in srgb,var(--gold) 55%,var(--line));font-weight:700}.mod.wmb small{color:var(--mute);font-weight:500;font-size:12px}.mods .mod.wmb{flex-basis:100%}
 .mod{border-radius:12px;min-height:50px;font-weight:600;background:var(--panel);border:2px solid var(--line)}
@@ -295,7 +296,7 @@ const SPECIALS=[
 ];
 
 const KEY='dartzaehler-v2',LKEY='dartzaehler-store';
-const DEF={setup:{sel:[],start:501,dout:true,sets:2,legs:2,mode:'x01',bull:true},tab:'spiel',g:null};
+const DEF={setup:{sel:[],start:501,dout:true,sets:2,legs:2,mode:'x01',bull:true,ki:false},tab:'spiel',g:null};
 let S=load()||structuredClone(DEF);
 S.mod=1;S.confirm=null;S.newName='';S.showStats=false;if(S.input!=='keys')S.input='board';
 S.setup.mode=S.setup.mode||'x01';if(S.setup.bull==null)S.setup.bull=true;S.stab=S.stab||'uebersicht';
@@ -513,7 +514,7 @@ function confirmBtn(key,fn){if(S.confirm===key){S.confirm=null;fn()}else{S.confi
 function render(){
   save();
   const a=document.activeElement,fid=a&&a.id,pos=a&&a.selectionStart;
-  app.className='app'+(S.g&&S.tab==='spiel'?' gm':'');
+  app.className='app'+(S.g&&S.tab==='spiel'?' gm':'');if(!(S.g&&S.tab==='spiel')){clearTimeout(kiTimer)}
   if(S.g)keepAwake();
   if(S.g&&S.tab==='spiel')renderGame();
   else{
@@ -552,6 +553,8 @@ function renderSetup(el){
     ${su.mode==='co'?`<fieldset><legend>Checkout zum Aufwärmen</legend><p class="note">Es werden ${CO_ROUNDS} Runden gespielt. Jede Runde gibt die App eine neue Zahl zwischen 80 und 120 vor, jeder hat ${CO_DARTS} Pfeile (4 Aufnahmen), um sie mit Double Out auszuchecken. Überworfen heißt zurück auf den Stand vor der Aufnahme. Es gewinnt, wer die meisten Checkouts schafft, bei Gleichstand wer insgesamt weniger Pfeile gebraucht hat. Geht auch allein.</p></fieldset>`:su.mode==='ziel'?`<fieldset><legend>Zielfelder-Training</legend><div class="seg">${segBtn('bull',true,'mit Bull')}${segBtn('bull',false,'ohne Bull')}</div>
       <p class="note">Die App gibt ${ZN} Felder vor, gemischt aus Single, Double und Triple. Jeder wirft auf dieselben Felder und hat pro Feld 3 Versuche. Wer trifft, ist sofort fertig und der Nächste ist dran. Nur genau das vorgegebene Feld zählt: Single 1 Punkt, Double 2, Triple 3, Single Bull 2, Bullseye 3. Geht auch allein.</p></fieldset>`:su.mode==='atc'?`<fieldset><legend>Around the Clock</legend><div class="seg">${segBtn('bull',true,'1 bis 20 + Bull')}${segBtn('bull',false,'1 bis 20')}</div>
       <p class="note">Alle werfen die Zahlen der Reihe nach, jeder hat pro Zahl 3 Pfeile, danach kommt die nächste Zahl. Punkte: Single 1, Double 2, Triple 3 (Bull: 25 = 1, Bullseye = 2). Wer am Ende die meisten Punkte hat, gewinnt.</p></fieldset>`:`
+    <fieldset><legend>Gegner</legend><div class="seg">${segBtn('ki',false,'Mitspieler')}${segBtn('ki',true,'Gegen die KI')}</div>
+      ${su.ki?'<p class="note">Trainingsmodus: Du spielst allein gegen die KI. Sie wirft ihre Pfeile selbst und passt ihre Stärke laufend an deinen Average an. Liegt sie hinten, legt sie zu, liegt sie vorne, lässt sie etwas nach. So bleibt es spannend. Wähle oben einen Spieler.</p>':''}</fieldset>
     <div class="two">
       <fieldset><legend>Sätze zum Sieg</legend><div class="seg">${[1,2,3,4,5].map(n=>segBtn('sets',n,n)).join('')}</div></fieldset>
       <fieldset><legend>Legs pro Satz</legend><div class="seg">${[1,2,3,4,5].map(n=>segBtn('legs',n,n)).join('')}</div></fieldset>
@@ -562,15 +565,16 @@ function renderSetup(el){
     <fieldset><legend>Ansage</legend><div class="seg">${[['en','Englisch'],['de','Deutsch'],['off','Stumm']].map(([k,l])=>`<button data-voice="${k}" class="${S.voice===k?'sel':''}">${l}</button>`).join('')}</div>
       ${TTS&&!ttsOff?`<div class="seg">${VOICES.map(([k,l])=>`<button data-vname="${k}" class="${S.vname===k?'sel':''}">${l}</button>`).join('')}</div><p class="note">Tippe eine Stimme an, um sie zu hören.</p>`:'<p class="note">Auf diesem Gerät wird die eingebaute Stimme verwendet. Die natürlichere Claude-Stimme gibt es in Chrome und Edge.</p>'}</fieldset>
     <fieldset><legend>Zusatzfelder</legend><div class="splist">${SPECIALS.map(s=>`<div class="sp"><b>${esc(s.name)}</b><span>${esc(s.desc)}</span></div>`).join('')}</div></fieldset>
-    <button class="main" id="go" ${su.sel.length?'':'disabled'}>${S.g?'Laufendes Spiel verwerfen und starten':su.mode==='atc'?'Around the Clock starten':su.mode==='ziel'?'Training starten':su.mode==='co'?'Checkout starten':'Match starten'}${su.sel.length?' ('+su.sel.length+' Spieler)':''}</button>
+    <button class="main" id="go" ${su.sel.length?'':'disabled'}>${S.g?'Laufendes Spiel verwerfen und starten':su.mode==='atc'?'Around the Clock starten':su.mode==='ziel'?'Training starten':su.mode==='co'?'Checkout starten':su.ki&&su.mode==='x01'?'Gegen die KI starten':'Match starten'}${su.sel.length?(su.ki&&su.mode==='x01'?' ('+esc(store.players.find(p=>p.id===su.sel[0])?.name||'')+' gegen KI)':' ('+su.sel.length+' Spieler)'):''}</button>
   </div>`;
   el.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const id=b.dataset.pick,i=su.sel.indexOf(id);i>=0?su.sel.splice(i,1):su.sel.push(id);render()});
-  el.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{const k=b.dataset.set,v=b.dataset.v;su[k]=k==='dout'||k==='bull'?v==='true':k==='mode'?v:+v;render()});
+  el.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{const k=b.dataset.set,v=b.dataset.v;su[k]=k==='dout'||k==='bull'||k==='ki'?v==='true':k==='mode'?v:+v;render()});
   el.querySelectorAll('[data-voice]').forEach(b=>b.onclick=()=>{S.voice=b.dataset.voice;try{localStorage.setItem('dartz-voice',S.voice)}catch(e){}speak(S.voice==='de'?'Hundertachtzig!':'One hundred and eighty!');render()});
   el.querySelectorAll('[data-vname]').forEach(b=>b.onclick=()=>{S.vname=b.dataset.vname;try{localStorage.setItem('dartz-vname',S.vname)}catch(e){}if(S.voice==='off')S.voice='en';speak(S.voice==='de'?'Game on! Benjamin, du brauchst vierzig.':'Game on! Benjamin, you require forty.');render()});
   bindNewPlayer('np1',id=>{if(id&&su.sel.length<8)su.sel.push(id)});
   on('go',()=>{
-    const players=su.sel.map(id=>({id,name:store.players.find(p=>p.id===id).name}));
+    let players=su.sel.map(id=>({id,name:store.players.find(p=>p.id===id).name}));
+    if(su.mode==='x01'&&su.ki)players=[players[0],{id:KI_ID,name:'KI'}];
     S.g=su.mode==='atc'?{mode:'atc',players,bull:su.bull,throws:[],savedId:null}:su.mode==='co'?{mode:'co',players,targets:genCoList(),throws:[],savedId:null}:su.mode==='ziel'?{mode:'ziel',players,bull:su.bull,targets:genTargets(su.bull),throws:[],savedId:null}:{players,start:su.start,dout:su.dout,setsToWin:su.sets,legsPerSet:su.legs,legList:[[]],savedId:null};S.mod=1;S.tab='spiel';render();
   });
 }
@@ -815,6 +819,51 @@ function matchStats(P,g,set){
   <div class="heats">${P.map(p=>heatHTML(p,darts(p))).join('')}</div>`;
 }
 
+/* ---- KI-Gegner im 501-Modus: wirft selbst und passt seine Stärke laufend an den Average des Menschen an ---- */
+const KI_ID='ki',isKI=p=>p&&p.id===KI_ID,KORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const kNb=s=>{const i=KORDER.indexOf(s);return KORDER[(i+(Math.random()<.5?1:19))%20]};
+const kRnd=s=>1+Math.floor(Math.random()*20);
+function kiAvg(g,r){
+  const P=r.P,ki=P.findIndex(isKI),hs=P.map((p,i)=>i).filter(i=>i!==ki);
+  let base=45;
+  const h=P[hs[0]],cr=career().find(c=>c.id===h.id),hist=cr&&cr.darts>=30?cr.points/cr.darts*3:null,live=h.darts?h.points/h.darts*3:null;
+  const prior=hist??50;if(live!==null){const w=Math.min(1,h.darts/30);base=prior*(1-w)+live*w}else base=prior;
+  /* Gummiband: liegt die KI im Leg hinten, wird sie stärker, liegt sie vorne, schwächer */
+  /* Ist die KI am Zug, hat der Mensch schon eine Aufnahme mehr: die wird beim Vergleich herausgerechnet */
+  const sc=r.cur.sc,diff=sc[ki]-sc[hs[0]]-(r.cur.p===ki&&h.darts?base:0),legs=(P[hs[0]].sets*10+P[hs[0]].legsSet)-(P[ki].sets*10+P[ki].legsSet);
+  const a=base+Math.max(-8,Math.min(8,diff/10))+Math.max(-6,Math.min(6,legs*3));
+  return Math.max(22,Math.min(110,a));
+}
+function kiPos(s,m){if(!s)return{x:Math.round((Math.random()*2-1)*100),y:-106};
+  if(s===25){const rr=m===2?3:11,a=Math.random()*6.28;return{x:Math.round(rr*Math.cos(a)*10)/10,y:Math.round(rr*Math.sin(a)*10)/10}}
+  const i=KORDER.indexOf(s),a=((i*18-90)+(Math.random()*10-5))*Math.PI/180,rr=m===3?58:m===2?90:(Math.random()<.5?34:74);
+  return{x:Math.round(rr*Math.cos(a)*10)/10,y:Math.round(rr*Math.sin(a)*10)/10}}
+function kiAim(t,k){const u=Math.random();
+  if(t.s===25){if(t.m===2)return u<.04+.2*k?{s:25,m:2}:u<.55?{s:25,m:1}:{s:kRnd(),m:1};return u<.3+.4*k?{s:25,m:1}:{s:kRnd(),m:1}}
+  if(t.m===3)return u<.05+.4*k?t:u<.8?{s:t.s,m:1}:{s:kNb(t.s),m:1};
+  if(t.m===2)return u<.06+.34*k?t:u<.55?{s:t.s,m:1}:u<.9?{s:0,m:1}:{s:kNb(t.s),m:2};
+  return u<.55+.4*k?t:u<.9?{s:kNb(t.s),m:1}:{s:t.s,m:3}}
+function kiScore(a){/* Zielt auf T20; Wahrscheinlichkeiten so gewählt, dass im Schnitt a Punkte pro Pfeil herauskommen */
+  const base=()=>{const u=Math.random();return u<.6?{s:20,m:1}:u<.75?{s:1,m:1}:u<.9?{s:5,m:1}:u<.92?{s:1,m:3}:u<.94?{s:5,m:3}:u<.96?{s:20,m:2}:{s:0,m:1}};
+  if(a>=14.06){const pt=Math.min(.6,(a-14.06)/45.94);return Math.random()<pt?{s:20,m:3}:base()}
+  const w=Math.min(1,(14.06-a)/6.7);return Math.random()<w?(Math.random()<.3?{s:0,m:1}:{s:kRnd(),m:1}):base()}
+function kiDart(g){
+  const r=replay(g),p=r.cur.p,sc=r.cur.sc[p],left=3-r.cur.turn.length,A=kiAvg(g,r),k=Math.max(.03,Math.min(1,(A-20)/80));
+  let d;const path=checkout(sc,left,g.dout);
+  if(path)d=kiAim(path[0],k);
+  else if(sc>60)d=kiScore(A/3);
+  else{let s=0;for(let x=20;x>=1;x--){const rest=sc-x;if(rest>=2&&rest<=40&&(!g.dout||rest%2===0)){s=x;break}}d=kiAim({s:s||1,m:1},k)}
+  return{...d,...kiPos(d.s,d.m)};
+}
+let kiTimer=null;
+function kiTurnCheck(){
+  clearTimeout(kiTimer);kiTimer=null;
+  const g=S.g;if(!g||g.mode||S.tab!=='spiel'||S.showStats||!g.players.some(isKI))return;
+  const r=replay(g);if(r.cur.winner>=0||!isKI(r.P[r.cur.p]))return;
+  kiTimer=setTimeout(()=>{kiTimer=null;if(S.g!==g||S.tab!=='spiel')return;const rr=replay(g);if(rr.cur.winner>=0||!isKI(rr.P[rr.cur.p]))return;
+    throwDart(kiDart(g));render()},r.cur.turn.length?900:1300);
+}
+
 function renderGame(){
   if(S.g.mode==='atc')return renderATC();
   if(S.g.mode==='ziel')return renderZiel();
@@ -826,10 +875,11 @@ function renderGame(){
   const co=done?null:checkout(cur.sc[cur.p],left,g.dout);
   const turnPts=cur.turn.reduce((a,d)=>a+val(d),0);
   const w=done?P[cur.winner]:null;
-  const canUndo=!(g.legList.length===1&&!g.legList[0].length);
+  const canUndo=!(g.legList.length===1&&!g.legList[0].length),kiOn=g.players.some(isKI),kiTurn=kiOn&&!done&&isKI(P[cur.p]);
+  app.classList.toggle('kiturn',kiTurn);
   app.innerHTML=`
   <div class="top game"><div class="brand"><h1>Dartzähler Keller Buchleiten</h1><small>© created by Anzi</small></div>
-    <span class="info">Satz ${cur.setNo} · Leg ${cur.legNo}<br>${g.start} ${g.dout?'Double Out':'Single Out'}</span>
+    <span class="info">Satz ${cur.setNo} · Leg ${cur.legNo}<br>${g.start} ${g.dout?'Double Out':'Single Out'}${kiOn&&!done?' · KI-Stärke Ø '+Math.round(kiAvg(g,{P,cur})):''}</span>
     <button class="ghost" id="voice">${voiceLabel()}</button><button class="ghost" id="mstat">Stats</button><button class="ghost" id="menu">Menü</button>
     <button class="ghost ${S.confirm==='quit'?'warn':''}" id="quit">${S.confirm==='quit'?'Wirklich?':'Ende'}</button></div>
   ${done?'':`<div class="banner" style="--pc:${colorOf(P[cur.p].id)}"><div class="bn"><i></i>${esc(P[cur.p].name)}</div><div class="bs num">${cur.sc[cur.p]}</div>
@@ -859,7 +909,10 @@ function renderGame(){
     ${champ>=0?'<button class="ghost" id="setupBtn">Neues Match</button><button class="main" id="rematch">Revanche</button>':`<button class="main" id="next">${cur.setWon?'Nächster Satz':'Nächstes Leg'}</button>`}</div>
   </div></div>`:''}`;
 
-  const undo=()=>{const L=g.legList;if(!L[L.length-1].length&&L.length>1)L.pop();L[L.length-1].pop();S.mod=1;
+  const undo1=()=>{const L=g.legList;if(!L[L.length-1].length&&L.length>1)L.pop();const r=replay(g),t=r.cur.turns[r.cur.turns.length-1];
+      const who=r.cur.turn.length?r.cur.p:t?t.p:-1;L[L.length-1].pop();return who};
+  const undo=()=>{clearTimeout(kiTimer);
+    if(kiOn){let who;do{who=undo1()}while(who>=0&&isKI(P[who])&&!(g.legList.length===1&&!g.legList[0].length))}else undo1();S.mod=1;
     if(g.savedId&&replay(g).champ<0){delMatch(g.savedId);g.savedId=null}render()};
   bindInput(cur.turn.length,throwDart,undo);
   /* Schnelleingabe Waschmaschine: Single 1, 5, 20 nacheinander; stoppt, falls die Aufnahme vorher endet (z. B. überworfen) */
@@ -873,6 +926,7 @@ function renderGame(){
   on('rematch',()=>{S.g={...g,legList:[[]],savedId:null};render()});
   on('setupBtn',()=>{S.g=null;S.tab='spiel';render()});
   on('mstat',()=>{S.showStats=true;render()});on('sclose',()=>{S.showStats=false;render()});
+  kiTurnCheck();
 }
 
 /* ---- Eingabe (Board oder Tasten), gemeinsam für alle Spielmodi ---- */

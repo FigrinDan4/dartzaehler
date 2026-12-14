@@ -1,5 +1,5 @@
-/* Offline-Speicher für den Dartzähler. Version: e5b04467 */
-const CACHE='dartz-e5b04467';
+/* Offline-Speicher für den Dartzähler. Version: d68499c2 */
+const CACHE='dartz-d68499c2';
 const CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('dartz-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
