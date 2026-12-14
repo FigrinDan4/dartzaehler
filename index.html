@@ -97,6 +97,7 @@ button:disabled{cursor:default}
 .htop li::before{content:counter(h)'.';color:var(--mute);font-size:13px}
 .htop b{font:700 22px 'Barlow Condensed',sans-serif}.htop span{font-weight:600}.htop em{color:var(--mute);font-style:normal;font-size:12px;text-align:right}
 .kiturn .bwrap,.kiturn .keys,.kiturn .quick,.kiturn [data-mod],.kiturn .brow [data-s],.kiturn #sw{pointer-events:none;opacity:.55}
+.seg.trn{margin-top:8px}
 .brow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .quick{grid-column:1/-1;display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px}.mod.wmb{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;background:color-mix(in srgb,var(--gold) 18%,var(--panel));border-color:color-mix(in srgb,var(--gold) 55%,var(--line));font-weight:700}.mod.wmb small{color:var(--mute);font-weight:500;font-size:12px}.mods .mod.wmb{flex-basis:100%}
 .mod{border-radius:12px;min-height:50px;font-weight:600;background:var(--panel);border:2px solid var(--line)}
@@ -544,17 +545,17 @@ function renderSetup(el){
   const su=S.setup;su.sel=su.sel.filter(id=>store.players.some(p=>p.id===id));
   const segBtn=(k,v,l)=>`<button data-set="${k}" data-v="${v}" class="${su[k]===v?'sel':''}">${l}</button>`;
   el.innerHTML=`<div class="page">
-    <div><h2>Neues Match</h2><p class="lead">Spieler in Wurfreihenfolge antippen. Der Anwurf wechselt mit jedem Leg.</p></div>
+    <div><h2>Neues Spiel</h2><p class="lead">Spieler in Wurfreihenfolge antippen. Der Anwurf wechselt mit jedem Leg.</p></div>
     <fieldset><legend>Spieler</legend>
       ${store.mode==='loading'?'<div class="note">Spieler werden geladen …</div>':store.players.length?`<div class="pick">${store.players.map(p=>{const i=su.sel.indexOf(p.id);return `<button data-pick="${p.id}" class="${i>=0?'sel':''}" style="--pc:${colorOf(p.id)}">${i>=0?`<b>${i+1}</b>`:'<i class="dot"></i>'}${esc(p.name)}</button>`}).join('')}</div>`:'<div class="note">Noch keine Spieler. Leg unten den ersten an.</div>'}
       ${newPlayerField('np1')}
     </fieldset>
-    <fieldset><legend>Spielmodus</legend><div class="seg">${segBtn('mode','x01','501 / X01')}${segBtn('mode','atc','Around the Clock')}${segBtn('mode','ziel','Zielfelder-Training')}${segBtn('mode','co','Checkout')}</div></fieldset>
+    <fieldset><legend>Spielmodus</legend><div class="seg"><button data-cat="x01" class="${su.mode==='x01'?'sel':''}">501 / X01 Match</button><button data-cat="train" class="${su.mode!=='x01'?'sel':''}">🎯 Trainingsspiele</button></div>
+      ${su.mode!=='x01'?`<div class="seg trn">${segBtn('mode','ki','Gegen die KI')}${segBtn('mode','atc','Around the Clock')}${segBtn('mode','ziel','Zielfelder')}${segBtn('mode','co','Checkout')}</div>`:''}</fieldset>
     ${su.mode==='co'?`<fieldset><legend>Checkout zum Aufwärmen</legend><p class="note">Es werden ${CO_ROUNDS} Runden gespielt. Jede Runde gibt die App eine neue Zahl zwischen 80 und 120 vor, jeder hat ${CO_DARTS} Pfeile (4 Aufnahmen), um sie mit Double Out auszuchecken. Überworfen heißt zurück auf den Stand vor der Aufnahme. Es gewinnt, wer die meisten Checkouts schafft, bei Gleichstand wer insgesamt weniger Pfeile gebraucht hat. Geht auch allein.</p></fieldset>`:su.mode==='ziel'?`<fieldset><legend>Zielfelder-Training</legend><div class="seg">${segBtn('bull',true,'mit Bull')}${segBtn('bull',false,'ohne Bull')}</div>
       <p class="note">Die App gibt ${ZN} Felder vor, gemischt aus Single, Double und Triple. Jeder wirft auf dieselben Felder und hat pro Feld 3 Versuche. Wer trifft, ist sofort fertig und der Nächste ist dran. Nur genau das vorgegebene Feld zählt: Single 1 Punkt, Double 2, Triple 3, Single Bull 2, Bullseye 3. Geht auch allein.</p></fieldset>`:su.mode==='atc'?`<fieldset><legend>Around the Clock</legend><div class="seg">${segBtn('bull',true,'1 bis 20 + Bull')}${segBtn('bull',false,'1 bis 20')}</div>
       <p class="note">Alle werfen die Zahlen der Reihe nach, jeder hat pro Zahl 3 Pfeile, danach kommt die nächste Zahl. Punkte: Single 1, Double 2, Triple 3 (Bull: 25 = 1, Bullseye = 2). Wer am Ende die meisten Punkte hat, gewinnt.</p></fieldset>`:`
-    <fieldset><legend>Gegner</legend><div class="seg">${segBtn('ki',false,'Mitspieler')}${segBtn('ki',true,'Gegen die KI')}</div>
-      ${su.ki?'<p class="note">Trainingsmodus: Du spielst allein gegen die KI. Sie wirft ihre Pfeile selbst und passt ihre Stärke laufend an deinen Average an. Liegt sie hinten, legt sie zu, liegt sie vorne, lässt sie etwas nach. So bleibt es spannend. Wähle oben einen Spieler.</p>':''}</fieldset>
+    ${su.mode==='ki'?'<fieldset><legend>Gegen die KI</legend><p class="note">Du spielst allein gegen die KI. Sie wirft ihre Pfeile selbst und passt ihre Stärke laufend an deinen Average an. Liegt sie hinten, legt sie zu, liegt sie vorne, lässt sie etwas nach. So bleibt es spannend. Wähle oben einen Spieler.</p></fieldset>':''}
     <div class="two">
       <fieldset><legend>Sätze zum Sieg</legend><div class="seg">${[1,2,3,4,5].map(n=>segBtn('sets',n,n)).join('')}</div></fieldset>
       <fieldset><legend>Legs pro Satz</legend><div class="seg">${[1,2,3,4,5].map(n=>segBtn('legs',n,n)).join('')}</div></fieldset>
@@ -565,16 +566,17 @@ function renderSetup(el){
     <fieldset><legend>Ansage</legend><div class="seg">${[['en','Englisch'],['de','Deutsch'],['off','Stumm']].map(([k,l])=>`<button data-voice="${k}" class="${S.voice===k?'sel':''}">${l}</button>`).join('')}</div>
       ${TTS&&!ttsOff?`<div class="seg">${VOICES.map(([k,l])=>`<button data-vname="${k}" class="${S.vname===k?'sel':''}">${l}</button>`).join('')}</div><p class="note">Tippe eine Stimme an, um sie zu hören.</p>`:'<p class="note">Auf diesem Gerät wird die eingebaute Stimme verwendet. Die natürlichere Claude-Stimme gibt es in Chrome und Edge.</p>'}</fieldset>
     <fieldset><legend>Zusatzfelder</legend><div class="splist">${SPECIALS.map(s=>`<div class="sp"><b>${esc(s.name)}</b><span>${esc(s.desc)}</span></div>`).join('')}</div></fieldset>
-    <button class="main" id="go" ${su.sel.length?'':'disabled'}>${S.g?'Laufendes Spiel verwerfen und starten':su.mode==='atc'?'Around the Clock starten':su.mode==='ziel'?'Training starten':su.mode==='co'?'Checkout starten':su.ki&&su.mode==='x01'?'Gegen die KI starten':'Match starten'}${su.sel.length?(su.ki&&su.mode==='x01'?' ('+esc(store.players.find(p=>p.id===su.sel[0])?.name||'')+' gegen KI)':' ('+su.sel.length+' Spieler)'):''}</button>
+    <button class="main" id="go" ${su.sel.length?'':'disabled'}>${S.g?'Laufendes Spiel verwerfen und starten':su.mode==='atc'?'Around the Clock starten':su.mode==='ziel'?'Training starten':su.mode==='co'?'Checkout starten':su.mode==='ki'?'Gegen die KI starten':'Match starten'}${su.sel.length?(su.mode==='ki'?' ('+esc(store.players.find(p=>p.id===su.sel[0])?.name||'')+' gegen KI)':' ('+su.sel.length+' Spieler)'):''}</button>
   </div>`;
   el.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const id=b.dataset.pick,i=su.sel.indexOf(id);i>=0?su.sel.splice(i,1):su.sel.push(id);render()});
-  el.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{const k=b.dataset.set,v=b.dataset.v;su[k]=k==='dout'||k==='bull'||k==='ki'?v==='true':k==='mode'?v:+v;render()});
+  el.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{if(b.dataset.cat==='x01')su.mode='x01';else if(su.mode==='x01')su.mode=su.lastTrain||'ki';render()});
+  el.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{const k=b.dataset.set,v=b.dataset.v;su[k]=k==='dout'||k==='bull'?v==='true':k==='mode'?v:+v;if(k==='mode'&&v!=='x01')su.lastTrain=v;render()});
   el.querySelectorAll('[data-voice]').forEach(b=>b.onclick=()=>{S.voice=b.dataset.voice;try{localStorage.setItem('dartz-voice',S.voice)}catch(e){}speak(S.voice==='de'?'Hundertachtzig!':'One hundred and eighty!');render()});
   el.querySelectorAll('[data-vname]').forEach(b=>b.onclick=()=>{S.vname=b.dataset.vname;try{localStorage.setItem('dartz-vname',S.vname)}catch(e){}if(S.voice==='off')S.voice='en';speak(S.voice==='de'?'Game on! Benjamin, du brauchst vierzig.':'Game on! Benjamin, you require forty.');render()});
   bindNewPlayer('np1',id=>{if(id&&su.sel.length<8)su.sel.push(id)});
   on('go',()=>{
     let players=su.sel.map(id=>({id,name:store.players.find(p=>p.id===id).name}));
-    if(su.mode==='x01'&&su.ki)players=[players[0],{id:KI_ID,name:'KI'}];
+    if(su.mode==='ki')players=[players[0],{id:KI_ID,name:'KI'}];
     S.g=su.mode==='atc'?{mode:'atc',players,bull:su.bull,throws:[],savedId:null}:su.mode==='co'?{mode:'co',players,targets:genCoList(),throws:[],savedId:null}:su.mode==='ziel'?{mode:'ziel',players,bull:su.bull,targets:genTargets(su.bull),throws:[],savedId:null}:{players,start:su.start,dout:su.dout,setsToWin:su.sets,legsPerSet:su.legs,legList:[[]],savedId:null};S.mod=1;S.tab='spiel';render();
   });
 }
