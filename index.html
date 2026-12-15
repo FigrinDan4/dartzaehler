@@ -87,6 +87,7 @@ button:disabled{cursor:default}
 @keyframes pin{from{r:9;opacity:.2}}
 @media(prefers-reduced-motion:reduce){.mk.new circle{animation:none}}
 .hh{margin:16px 0 8px;font-size:16px}
+.mt.kv td small{color:var(--mute);font-size:12px}
 .heats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .heat{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--pc);border-radius:14px;padding:10px 12px;display:grid;gap:8px}
 .heat .hn{font-weight:700;display:flex;align-items:center;gap:6px}.heat .hn i{width:10px;height:10px;border-radius:50%;background:var(--pc)}.heat .hn small{color:var(--mute);font-weight:400;margin-left:auto}
@@ -810,6 +811,11 @@ function heatHTML(p,D){
     <ol class="htop">${top.map(([s,v])=>`<li><b>${s==25?'Bull':s}</b><span>${v.n} Mal</span><em>${rn(s,v.r)}</em></li>`).join('')||'<li class="note">Noch keine Pfeile.</li>'}</ol>
     ${miss?`<p class="note">Daneben: ${miss} Mal</p>`:''}</div>`;
 }
+/* Kompakte Kernwerte unter der Heatmap (bewusst nur wenige) */
+const KEYSTATS=g=>[['Ø Match',p=>avg(p.points,p.darts)],['Ø First 9',p=>avg(p.f9p,p.f9d)],
+  ...(g.dout?[['Checkout-Quote',p=>p.att?pct(p.legs,p.att)+` <small>${p.legs}/${p.att}</small>`:'–']]:[]),
+  ['Höchstes Finish',p=>p.best||'–'],['Höchste Aufnahme',p=>p.high||'–'],
+  ['100+ · 140+ · 180',p=>`${p.t100} · ${p.t140} · ${p.sp['180']||0}`]];
 function matchStats(P,g,set){
   const keys=[];P.forEach(p=>p.legStats.forEach(l=>{if(!keys.some(k=>k.set===l.set&&k.leg===l.leg))keys.push({set:l.set,leg:l.leg})}));
   keys.sort((a,b)=>a.set-b.set||a.leg-b.leg);
@@ -825,7 +831,9 @@ function matchStats(P,g,set){
   return `<div class="scroll"><table class="mt"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
   <p class="note" style="margin:8px 0 0">Average = Punkte pro 3 Pfeile. Grün = Leg gewonnen, mit Anzahl Pfeile.</p>
   <h3 class="hh">Wohin die Pfeile gingen ${dset?'· Satz '+dset:'· ganzes Match'}</h3>
-  <div class="heats">${P.map(p=>heatHTML(p,darts(p))).join('')}</div>`;
+  <div class="heats">${P.map(p=>heatHTML(p,darts(p))).join('')}</div>
+  <h3 class="hh">Wichtige Werte · ganzes Match</h3>
+  <div class="scroll"><table class="mt kv"><thead>${head}</thead><tbody>${KEYSTATS(g).map(([l,f])=>`<tr><td>${l}</td>${P.map(p=>`<td>${f(p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 /* ---- KI-Gegner im 501-Modus: wirft selbst und passt seine Stärke laufend an den Average des Menschen an ---- */
