@@ -315,7 +315,9 @@ window.claude?.hot?.snapshot?.(()=>({setup:S.setup,tab:S.tab,g:S.g,input:S.input
 /* ---- Speicher: geteilte Datenbank des Artifacts, sonst nur dieses Gerät ---- */
 const store={mode:'loading',players:[],matches:[],atc:[],ziel:[],co:[],err:''};
 let db=null;
-function localLoad(){try{const v=JSON.parse(localStorage.getItem(LKEY));if(v){store.players=v.players||[];store.matches=v.matches||[];store.atc=v.atc||[];store.ziel=v.ziel||[];store.co=v.co||[]}}catch(e){}}
+/* Spiele gegen die KI zählen nicht zur Statistik (auch ältere, schon gespeicherte werden ausgeblendet) */
+const noKI=m=>!(m.players||[]).some(p=>p.id==='ki');
+function localLoad(){try{const v=JSON.parse(localStorage.getItem(LKEY));if(v){store.players=v.players||[];store.matches=(v.matches||[]).filter(noKI);store.atc=v.atc||[];store.ziel=v.ziel||[];store.co=v.co||[]}}catch(e){}}
 function localSave(){try{localStorage.setItem(LKEY,JSON.stringify({players:store.players,matches:store.matches,atc:store.atc,ziel:store.ziel,co:store.co}))}catch(e){}}
 function goLocal(){if(store.mode==='db')return;store.mode='local';localLoad();render()}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -328,7 +330,7 @@ async function initDb(){
   db=d;let first=0;
   const ready=()=>{if(++first===5){clearTimeout(t);store.mode='db';render()}else if(first>5)render()};
   db.collection('players').onSnapshot(s=>{store.players=s.docs.map(x=>({id:x.id,...x.data()}));sortP();ready()},e=>{store.err='Spieler konnten nicht geladen werden.';clearTimeout(t);goLocal()});
-  db.collection('matches').orderBy('at','desc').limit(500).onSnapshot(s=>{store.matches=s.docs.map(x=>({id:x.id,...x.data()}));ready()},e=>{store.err='Statistik konnte nicht geladen werden.';clearTimeout(t);goLocal()});
+  db.collection('matches').orderBy('at','desc').limit(500).onSnapshot(s=>{store.matches=s.docs.map(x=>({id:x.id,...x.data()})).filter(noKI);ready()},e=>{store.err='Statistik konnte nicht geladen werden.';clearTimeout(t);goLocal()});
   db.collection('atc').orderBy('at','desc').limit(300).onSnapshot(s=>{store.atc=s.docs.map(x=>({id:x.id,...x.data()}));ready()},e=>{clearTimeout(t);goLocal()});
   db.collection('ziel').orderBy('at','desc').limit(300).onSnapshot(s=>{store.ziel=s.docs.map(x=>({id:x.id,...x.data()}));ready()},e=>{clearTimeout(t);goLocal()});
   db.collection('co').orderBy('at','desc').limit(500).onSnapshot(s=>{store.co=s.docs.map(x=>({id:x.id,...x.data()}));ready()},e=>{clearTimeout(t);goLocal()});
@@ -657,7 +659,7 @@ async function importData(file){
   if(!d||d.app!=='dartzaehler'){store.err='Die Datei ist keine Dartzähler-Sicherung.';render();return}
   const have=new Set(store.players.map(p=>p.id)),hm=new Set(store.matches.map(m=>m.id)),ha=new Set(store.atc.map(m=>m.id)),hz=new Set(store.ziel.map(m=>m.id)),hc=new Set(store.co.map(m=>m.id));
   const np=(d.players||[]).filter(p=>ID(p.id)&&!have.has(ID(p.id))).map(p=>({id:ID(p.id),rec:{name:STR(p.name),created:N(p.created),...(PAL.includes(p.color)?{color:p.color}:{})}}));
-  const nm=(d.matches||[]).filter(m=>ID(m.id)&&!hm.has(ID(m.id))).map(m=>({id:ID(m.id),rec:cleanMatch(m)}));
+  const nm=(d.matches||[]).filter(m=>ID(m.id)&&!hm.has(ID(m.id))&&noKI(m)).map(m=>({id:ID(m.id),rec:cleanMatch(m)}));
   const nz=(d.ziel||[]).filter(m=>ID(m.id)&&!hz.has(ID(m.id))).map(m=>({id:ID(m.id),rec:cleanZiel(m)}));
   const nc=(d.co||[]).filter(m=>ID(m.id)&&!hc.has(ID(m.id))).map(m=>({id:ID(m.id),rec:cleanCo(m)}));
   const na=(d.atc||[]).filter(m=>ID(m.id)&&!ha.has(ID(m.id))).map(m=>({id:ID(m.id),rec:cleanAtc(m)}));
@@ -911,7 +913,7 @@ function renderGame(){
     <h2>${champ>=0?esc(w.name)+' gewinnt das Match!':esc(w.name)+(cur.setWon?' gewinnt Satz '+cur.setNo:' gewinnt Leg '+cur.legNo)}</h2>
     <p>Checkout ${last.pts} mit ${last.darts.map(lab).join(', ')} · Sätze ${P.map(p=>p.sets).join(' : ')}${champ>=0?'':cur.setWon?'':' · Legs im Satz '+P.map(p=>p.legsSet).join(' : ')}</p>
     ${matchStats(P,g,champ>=0?0:cur.setNo)}
-    ${champ>=0?`<p class="note" style="margin-top:12px">${g.savedId?(store.mode==='db'?'Match in der Statistik gespeichert.':'Match auf diesem Gerät gespeichert.'):'Wird gespeichert …'}</p>`:''}
+    ${champ>=0?`<p class="note" style="margin-top:12px">${kiOn?'Trainingsspiel gegen die KI, wird nicht in der Statistik gespeichert.':g.savedId?(store.mode==='db'?'Match in der Statistik gespeichert.':'Match auf diesem Gerät gespeichert.'):'Wird gespeichert …'}</p>`:''}
     <div class="btns"><button class="ghost" id="undo2">↶ Letzten Pfeil zurück</button>
     ${champ>=0?'<button class="ghost" id="setupBtn">Neues Match</button><button class="main" id="rematch">Revanche</button>':`<button class="main" id="next">${cur.setWon?'Nächster Satz':'Nächstes Leg'}</button>`}</div>
   </div></div>`:''}`;
@@ -1191,7 +1193,7 @@ function throwDart(d){
   /* Leg gewonnen, aber Satz noch offen: ohne Statistik-Fenster direkt ins nächste Leg */
   if(c.winner>=0&&!c.setWon&&r.champ<0){const t=c.turns[c.turns.length-1],w=r.P[c.winner];
     g.legList.push([]);if(!t.sp.length)toast('Leg an '+w.name,'Checkout '+t.pts+' · Legs im Satz '+r.P.map(p=>p.legsSet).join(' : '))}
-  if(r.champ>=0&&!g.savedId){
+  if(r.champ>=0&&!g.savedId&&!g.players.some(p=>p.id==='ki')){
     const id=uid();g.savedId=id;
     addMatch(id,{at:Date.now(),start:g.start,dout:g.dout,setsToWin:g.setsToWin,legsPerSet:g.legsPerSet,winner:r.P[r.champ].id,
       players:r.P.map(p=>({id:p.id,name:p.name,sets:p.sets,legs:p.legs,darts:p.darts,points:p.points,high:p.high,best:p.best,sp:p.sp,f9p:p.f9p,f9d:p.f9d,att:p.att,t100:p.t100,t140:p.t140,minDarts:p.minDarts,bestLeg:Math.round(p.bestLeg*100)/100,
