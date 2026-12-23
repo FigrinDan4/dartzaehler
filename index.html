@@ -383,7 +383,7 @@ const spChips=sp=>SPECIALS.filter(s=>sp&&sp[s.id]).map(s=>`<span class="chip">${
 /* Spielstand wird aus der Liste aller Pfeile neu berechnet: Rückgängig ist dadurch immer exakt */
 function replay(g){
   const n=g.players.length;
-  const P=g.players.map(pl=>({id:pl.id,name:pl.name,sets:0,legsSet:0,legs:0,darts:0,points:0,high:0,best:0,sp:{},f9p:0,f9d:0,att:0,t100:0,t140:0,minDarts:0,bestLeg:0,legStats:[],dl:[]}));
+  const P=g.players.map(pl=>({id:pl.id,name:pl.name,sets:0,legsSet:0,legs:0,darts:0,points:0,high:0,best:0,sp:{},f9p:0,f9d:0,att:0,t100:0,t140:0,sv:0,tl:0,minDarts:0,bestLeg:0,legStats:[],dl:[]}));
   let cur=null,champ=-1,setNo=1;
   g.legList.forEach((leg,li)=>{
     const sc=Array(n).fill(g.start);let p=li%n,turn=[],tStart=g.start,winner=-1;const turns=[];
@@ -393,6 +393,8 @@ function replay(g){
       const pl=P[p],l=L[p];pl.darts+=turn.length;pl.points+=t.pts;pl.high=Math.max(pl.high,t.pts);if(co)pl.best=Math.max(pl.best,t.pts);
       if(l.nt<3){pl.f9p+=t.pts;pl.f9d+=turn.length}l.nt++;l.pts+=t.pts;l.darts+=turn.length;
       if(t.pts>=140&&t.pts<180)pl.t140++;else if(t.pts>=100&&t.pts<140)pl.t100++;
+      /* Trebless visits: volle Scoring-Aufnahme (Rest vorher über 170) ohne einen Triple-Treffer */
+      if(!bust&&!co&&turn.length===3&&tStart>170){pl.sv++;if(!turn.some(d=>d.m===3))pl.tl++}
       SPECIALS.forEach(s=>{const k=+s.test(t);if(k){pl.sp[s.id]=(pl.sp[s.id]||0)+k;t.sp.push(k>1?s.name+' ×'+k:s.name)}});
       turns.push(t);turn=[];
       if(!co){p=(p+1)%n;tStart=sc[p]}
@@ -671,7 +673,7 @@ const N=v=>{v=Number(v);return isFinite(v)?v:0},STR=v=>String(v==null?'':v).slic
 const spClean=o=>{const r={};SPECIALS.forEach(x=>{if(o&&o[x.id])r[x.id]=N(o[x.id])});return r};
 function cleanMatch(x){return{at:N(x.at),start:N(x.start)||501,dout:!!x.dout,setsToWin:N(x.setsToWin)||1,legsPerSet:N(x.legsPerSet)||1,winner:ID(x.winner),
   players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),sets:N(p.sets),legs:N(p.legs),darts:N(p.darts),points:N(p.points),high:N(p.high),best:N(p.best),sp:spClean(p.sp),
-    f9p:N(p.f9p),f9d:N(p.f9d),att:N(p.att),t100:N(p.t100),t140:N(p.t140),minDarts:N(p.minDarts),bestLeg:N(p.bestLeg),legAvgs:(p.legAvgs||[]).slice(0,60).map(l=>({s:N(l.s),l:N(l.l),pts:N(l.pts),d:N(l.d),w:!!l.w}))}))}}
+    f9p:N(p.f9p),f9d:N(p.f9d),att:N(p.att),t100:N(p.t100),t140:N(p.t140),sv:N(p.sv),tl:N(p.tl),minDarts:N(p.minDarts),bestLeg:N(p.bestLeg),legAvgs:(p.legAvgs||[]).slice(0,60).map(l=>({s:N(l.s),l:N(l.l),pts:N(l.pts),d:N(l.d),w:!!l.w}))}))}}
 const catClean=c=>{const r={};['s','d','t','b'].forEach(k=>{const v=c&&c[k];r[k]=[N(v&&v[0]),N(v&&v[1])]});return r};
 function cleanZiel(x){return{at:N(x.at),bull:!!x.bull,n:N(x.n)||20,winner:ID(x.winner),players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),pts:N(p.pts),hits:N(p.hits),darts:N(p.darts),first:N(p.first),cat:catClean(p.cat)}))}}
 function cleanAtc(x){const r={at:N(x.at),bull:!!x.bull,winner:ID(x.winner),players:(x.players||[]).slice(0,8).map(p=>({id:ID(p.id),name:STR(p.name),darts:N(p.darts),hits:N(p.hits),reached:N(p.reached),total:N(p.total),pts:N(p.pts)}))};if(x.v===2)r.v=2;return r}
@@ -836,7 +838,8 @@ function heatHTML(p,D){
 const KEYSTATS=g=>[['Ø Match',p=>avg(p.points,p.darts)],['Ø First 9',p=>avg(p.f9p,p.f9d)],
   ...(g.dout?[['Checkout-Quote',p=>p.att?pct(p.legs,p.att)+` <small>${p.legs}/${p.att}</small>`:'–']]:[]),
   ['Höchstes Finish',p=>p.best||'–'],['Höchste Aufnahme',p=>p.high||'–'],
-  ['100+ · 140+ · 180',p=>`${p.t100} · ${p.t140} · ${p.sp['180']||0}`]];
+  ['100+ · 140+ · 180',p=>`${p.t100} · ${p.t140} · ${p.sp['180']||0}`],
+  ['Trebless Visits <small>ohne Triple</small>',p=>p.sv?pct(p.tl,p.sv)+` <small>${p.tl}/${p.sv}</small>`:'–']];
 function matchStats(P,g,set){
   const keys=[];P.forEach(p=>p.legStats.forEach(l=>{if(!keys.some(k=>k.set===l.set&&k.leg===l.leg))keys.push({set:l.set,leg:l.leg})}));
   keys.sort((a,b)=>a.set-b.set||a.leg-b.leg);
@@ -1225,7 +1228,7 @@ function throwDart(d){
   if(r.champ>=0&&!g.savedId&&!g.players.some(p=>p.id==='ki')){
     const id=uid();g.savedId=id;
     addMatch(id,{at:Date.now(),start:g.start,dout:g.dout,setsToWin:g.setsToWin,legsPerSet:g.legsPerSet,winner:r.P[r.champ].id,
-      players:r.P.map(p=>({id:p.id,name:p.name,sets:p.sets,legs:p.legs,darts:p.darts,points:p.points,high:p.high,best:p.best,sp:p.sp,f9p:p.f9p,f9d:p.f9d,att:p.att,t100:p.t100,t140:p.t140,minDarts:p.minDarts,bestLeg:Math.round(p.bestLeg*100)/100,
+      players:r.P.map(p=>({id:p.id,name:p.name,sets:p.sets,legs:p.legs,darts:p.darts,points:p.points,high:p.high,best:p.best,sp:p.sp,f9p:p.f9p,f9d:p.f9d,att:p.att,t100:p.t100,t140:p.t140,sv:p.sv,tl:p.tl,minDarts:p.minDarts,bestLeg:Math.round(p.bestLeg*100)/100,
         legAvgs:p.legStats.filter(l=>!l.live).map(l=>({s:l.set,l:l.leg,pts:l.pts,d:l.darts,w:l.won}))}))});
   }
 }
