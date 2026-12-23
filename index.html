@@ -402,10 +402,10 @@ function replay(g){
   g.legList.forEach((leg,li)=>{
     const sc=Array(n).fill(g.start);let p=li%n,turn=[],tStart=g.start,winner=-1;const turns=[];
     const L=P.map(()=>({pts:0,darts:0,nt:0}));
-    const SS=i=>P[i].ss[setNo]||(P[i].ss[setNo]={points:0,darts:0,tl:0,t100:0,t140:0,t180:0,best:0,f100:0,att:0,co:0});
+    const SS=i=>P[i].ss[setNo]||(P[i].ss[setNo]={points:0,darts:0,high:0,tl:0,t100:0,t140:0,t180:0,best:0,f100:0,att:0,co:0});
     const end=(bust,co)=>{
       const t={p,darts:turn,bust,co,pts:bust?0:tStart-sc[p],from:tStart,sp:[]};
-      const pl=P[p],l=L[p],ss=SS(p);ss.points+=t.pts;ss.darts+=turn.length;
+      const pl=P[p],l=L[p],ss=SS(p);ss.points+=t.pts;ss.darts+=turn.length;ss.high=Math.max(ss.high,t.pts);
       if(t.pts===180)ss.t180++;else if(t.pts>=140)ss.t140++;else if(t.pts>=100)ss.t100++;
       if(co){ss.co++;ss.best=Math.max(ss.best,t.pts);if(t.pts>=100)ss.f100++}
       if(!bust&&!co&&turn.length===3&&tStart>170&&!turn.some(d=>d.m===3))ss.tl++;pl.darts+=turn.length;pl.points+=t.pts;pl.high=Math.max(pl.high,t.pts);if(co)pl.best=Math.max(pl.best,t.pts);
@@ -872,15 +872,15 @@ function matchStats(P,g,set){
   <p class="note" style="margin:8px 0 0">Average = Punkte pro 3 Pfeile. Grün = Leg gewonnen, mit Anzahl Pfeile.</p>`;
 }
 /* Vergleichstafel wie im TV: Fotos und Namen außen, Werte je Spieler, Bezeichnung in der Mitte */
-function scopeStats(p,set){const z={points:0,darts:0,tl:0,t100:0,t140:0,t180:0,best:0,f100:0,att:0,co:0};
-  Object.entries(p.ss||{}).forEach(([k,v])=>{if(set&&+k!==set)return;for(const q in z)z[q]=q==='best'?Math.max(z[q],v[q]):z[q]+v[q]});return z}
+function scopeStats(p,set){const z={points:0,darts:0,high:0,tl:0,t100:0,t140:0,t180:0,best:0,f100:0,att:0,co:0};
+  Object.entries(p.ss||{}).forEach(([k,v])=>{if(set&&+k!==set)return;for(const q in z)z[q]=q==='best'||q==='high'?Math.max(z[q],v[q]):z[q]+v[q]});return z}
 function tvStats(P,g,set){
   const S=P.map(p=>scopeStats(p,set));
   const legsIn=(p,st)=>p.legStats.filter(l=>l.won&&(!st||l.set===st)).length;
   const score=set?P.map(p=>legsIn(p,set)):g.setsToWin>1?P.map(p=>p.sets):P.map(p=>legsIn(p,0));
   const unit=set||g.setsToWin<=1?'Legs':'Sätze';
   const rows=[['Average',z=>z.darts?(z.points/z.darts*3).toFixed(2):'–'],['Trebless Visits',z=>z.tl],['100+',z=>z.t100],['140+',z=>z.t140],['180er',z=>z.t180],
-    ['Höchstes Finish',z=>z.best||'–'],['100+ Finishes',z=>z.f100],...(g.dout?[['Doppelquote',z=>z.att?`${z.co}/${z.att} <small>(${Math.round(z.co/z.att*100)} %)</small>`:'–']]:[])];
+    ['Höchstes Finish',z=>z.best||'–'],['Höchste Aufnahme',z=>z.high||'–'],...(g.dout?[['Doppelquote',z=>z.att?`${z.co}/${z.att} <small>(${Math.round(z.co/z.att*100)} %)</small>`:'–']]:[])];
   const ph=p=>{const f=photoOf(p.id);return f?`<img class="tvph" src="${f}" alt="">`:`<div class="tvph tvini">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div>`};
   const title=`<div class="tvt"><b>${set?'Satz '+set+' Statistik':'Match-Statistik'}</b><span>${g.start} ${g.dout?'Double Out':'Single Out'}</span></div>`;
   if(P.length===2){const [a,b]=P;
