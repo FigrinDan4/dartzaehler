@@ -87,6 +87,20 @@ button:disabled{cursor:default}
 @keyframes pin{from{r:9;opacity:.2}}
 @media(prefers-reduced-motion:reduce){.mk.new circle{animation:none}}
 .hh{margin:16px 0 8px;font-size:16px}
+.tv{background:radial-gradient(120% 90% at 50% 0%,#2b2f38,#16181d);border:1px solid var(--line);border-radius:16px;padding:14px 12px 8px;margin-top:10px}
+.tvt{text-align:center;display:grid;gap:2px;margin-bottom:8px}.tvt b{font:800 24px/1 'Barlow Condensed',sans-serif}.tvt span{color:#7cc8ff;font-size:13px}
+.tvh{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:8px;padding-bottom:8px;border-bottom:1px solid #ffffff22}
+.tvh>div:not(.tvsc){display:grid;justify-items:center;gap:6px;min-width:0}.tvh>div b{font:800 20px/1.1 'Barlow Condensed',sans-serif;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tvph{width:72px;height:72px;border-radius:50%;object-fit:cover;border:3px solid var(--pc,var(--line));background:var(--panel)}
+.tvini{display:grid;place-items:center;font:800 32px 'Barlow Condensed',sans-serif;color:var(--pc,var(--ink))}
+.tvsc{display:grid;justify-items:center;padding-bottom:4px}.tvsc b{font:800 38px/1 'Barlow Condensed',sans-serif;color:#7cc8ff}.tvsc span{color:var(--mute);font-size:12px}
+.tvr{display:grid;grid-template-columns:1fr minmax(120px,auto) 1fr;align-items:center;padding:7px 2px;border-bottom:1px solid #ffffff1a}
+.tvr b{font:700 22px/1.1 'Barlow Condensed',sans-serif;text-align:center}.tvr span{color:#7cc8ff;text-align:center;font-size:15px}.tvr small{color:var(--mute);font-weight:400;font-size:14px}
+.tvm{width:100%;border-collapse:collapse}.tvm th{text-align:center;padding:4px 6px 8px;vertical-align:bottom}.tvm th .tvph{width:52px;height:52px;display:grid;margin:0 auto 4px}
+.tvm th b{display:block;font:800 17px 'Barlow Condensed',sans-serif}.tvm th em{display:block;font-style:normal;color:#7cc8ff;font-size:12px}
+.tvm td{text-align:center;padding:7px 6px;border-top:1px solid #ffffff1a;font:700 19px 'Barlow Condensed',sans-serif}.tvm td:first-child{text-align:left;color:#7cc8ff;font:400 14px system-ui,sans-serif}.tvm small{color:var(--mute);font-weight:400}
+@media(min-width:900px) and (orientation:landscape){.tvh .tvph{width:88px;height:88px}}
+.tvm td:first-child{white-space:normal;min-width:84px}.tvm th,.tvm td{padding-left:3px;padding-right:3px}
 .mt.kv td small{color:var(--mute);font-size:12px}
 .heats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .heat{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--pc);border-radius:14px;padding:10px 12px;display:grid;gap:8px}
@@ -383,14 +397,18 @@ const spChips=sp=>SPECIALS.filter(s=>sp&&sp[s.id]).map(s=>`<span class="chip">${
 /* Spielstand wird aus der Liste aller Pfeile neu berechnet: Rückgängig ist dadurch immer exakt */
 function replay(g){
   const n=g.players.length;
-  const P=g.players.map(pl=>({id:pl.id,name:pl.name,sets:0,legsSet:0,legs:0,darts:0,points:0,high:0,best:0,sp:{},f9p:0,f9d:0,att:0,t100:0,t140:0,sv:0,tl:0,minDarts:0,bestLeg:0,legStats:[],dl:[]}));
+  const P=g.players.map(pl=>({id:pl.id,name:pl.name,sets:0,legsSet:0,legs:0,darts:0,points:0,high:0,best:0,sp:{},f9p:0,f9d:0,att:0,t100:0,t140:0,sv:0,tl:0,minDarts:0,bestLeg:0,legStats:[],dl:[],ss:{}}));
   let cur=null,champ=-1,setNo=1;
   g.legList.forEach((leg,li)=>{
     const sc=Array(n).fill(g.start);let p=li%n,turn=[],tStart=g.start,winner=-1;const turns=[];
     const L=P.map(()=>({pts:0,darts:0,nt:0}));
+    const SS=i=>P[i].ss[setNo]||(P[i].ss[setNo]={points:0,darts:0,tl:0,t100:0,t140:0,t180:0,best:0,f100:0,att:0,co:0});
     const end=(bust,co)=>{
       const t={p,darts:turn,bust,co,pts:bust?0:tStart-sc[p],from:tStart,sp:[]};
-      const pl=P[p],l=L[p];pl.darts+=turn.length;pl.points+=t.pts;pl.high=Math.max(pl.high,t.pts);if(co)pl.best=Math.max(pl.best,t.pts);
+      const pl=P[p],l=L[p],ss=SS(p);ss.points+=t.pts;ss.darts+=turn.length;
+      if(t.pts===180)ss.t180++;else if(t.pts>=140)ss.t140++;else if(t.pts>=100)ss.t100++;
+      if(co){ss.co++;ss.best=Math.max(ss.best,t.pts);if(t.pts>=100)ss.f100++}
+      if(!bust&&!co&&turn.length===3&&tStart>170&&!turn.some(d=>d.m===3))ss.tl++;pl.darts+=turn.length;pl.points+=t.pts;pl.high=Math.max(pl.high,t.pts);if(co)pl.best=Math.max(pl.best,t.pts);
       if(l.nt<3){pl.f9p+=t.pts;pl.f9d+=turn.length}l.nt++;l.pts+=t.pts;l.darts+=turn.length;
       if(t.pts>=140&&t.pts<180)pl.t140++;else if(t.pts>=100&&t.pts<140)pl.t100++;
       /* Trebless visits: volle Scoring-Aufnahme (Rest vorher über 170) ohne einen Triple-Treffer */
@@ -400,7 +418,7 @@ function replay(g){
       if(!co){p=(p+1)%n;tStart=sc[p]}
     };
     for(const d of leg){
-      if(g.dout&&(sc[p]===50||(sc[p]<=40&&sc[p]%2===0)))P[p].att++;
+      if(g.dout&&(sc[p]===50||(sc[p]<=40&&sc[p]%2===0))){P[p].att++;SS(p).att++}
       turn.push(d);P[p].dl.push([setNo,d.s,d.m]);const nw=sc[p]-val(d);
       if(nw<0||(g.dout&&nw===1)||(nw===0&&g.dout&&d.m!==2)){sc[p]=tStart;end(true,false)}
       else if(nw===0){sc[p]=0;winner=p;end(false,true);break}
@@ -834,12 +852,6 @@ function heatHTML(p,D){
     <ol class="htop">${top.map(([s,v])=>`<li><b>${s==25?'Bull':s}</b><span>${v.n} Mal</span><em>${rn(s,v.r)}</em></li>`).join('')||'<li class="note">Noch keine Pfeile.</li>'}</ol>
     ${miss?`<p class="note">Daneben: ${miss} Mal</p>`:''}</div>`;
 }
-/* Kompakte Kernwerte unter der Heatmap (bewusst nur wenige) */
-const KEYSTATS=g=>[['Ø Match',p=>avg(p.points,p.darts)],['Ø First 9',p=>avg(p.f9p,p.f9d)],
-  ...(g.dout?[['Checkout-Quote',p=>p.att?pct(p.legs,p.att)+` <small>${p.legs}/${p.att}</small>`:'–']]:[]),
-  ['Höchstes Finish',p=>p.best||'–'],['Höchste Aufnahme',p=>p.high||'–'],
-  ['100+ · 140+ · 180',p=>`${p.t100} · ${p.t140} · ${p.sp['180']||0}`],
-  ['Trebless Visits <small>ohne Triple</small>',p=>p.sv?pct(p.tl,p.sv)+` <small>${p.tl}/${p.sv}</small>`:'–']];
 function matchStats(P,g,set){
   const keys=[];P.forEach(p=>p.legStats.forEach(l=>{if(!keys.some(k=>k.set===l.set&&k.leg===l.leg))keys.push({set:l.set,leg:l.leg})}));
   keys.sort((a,b)=>a.set-b.set||a.leg-b.leg);
@@ -852,12 +864,31 @@ function matchStats(P,g,set){
     rows+=`<tr class="sub"><td>Satz ${st}</td>${P.map(p=>{const L=p.legStats.filter(x=>x.set===st);return `<td>${avg(L.reduce((a,x)=>a+x.pts,0),L.reduce((a,x)=>a+x.darts,0))}</td>`}).join('')}</tr>`;
   });
   const dset=set||0,darts=p=>p.dl.filter(x=>!dset||x[0]===dset);
-  return `<div class="scroll"><table class="mt"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
-  <p class="note" style="margin:8px 0 0">Average = Punkte pro 3 Pfeile. Grün = Leg gewonnen, mit Anzahl Pfeile.</p>
+  return `${tvStats(P,g,dset)}
   <h3 class="hh">Wohin die Pfeile gingen ${dset?'· Satz '+dset:'· ganzes Match'}</h3>
   <div class="heats">${P.map(p=>heatHTML(p,darts(p))).join('')}</div>
-  <h3 class="hh">Wichtige Werte · ganzes Match</h3>
-  <div class="scroll"><table class="mt kv"><thead>${head}</thead><tbody>${KEYSTATS(g).map(([l,f])=>`<tr><td>${l}</td>${P.map(p=>`<td>${f(p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  <h3 class="hh">Average pro Leg</h3>
+  <div class="scroll"><table class="mt"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
+  <p class="note" style="margin:8px 0 0">Average = Punkte pro 3 Pfeile. Grün = Leg gewonnen, mit Anzahl Pfeile.</p>`;
+}
+/* Vergleichstafel wie im TV: Fotos und Namen außen, Werte je Spieler, Bezeichnung in der Mitte */
+function scopeStats(p,set){const z={points:0,darts:0,tl:0,t100:0,t140:0,t180:0,best:0,f100:0,att:0,co:0};
+  Object.entries(p.ss||{}).forEach(([k,v])=>{if(set&&+k!==set)return;for(const q in z)z[q]=q==='best'?Math.max(z[q],v[q]):z[q]+v[q]});return z}
+function tvStats(P,g,set){
+  const S=P.map(p=>scopeStats(p,set));
+  const legsIn=(p,st)=>p.legStats.filter(l=>l.won&&(!st||l.set===st)).length;
+  const score=set?P.map(p=>legsIn(p,set)):g.setsToWin>1?P.map(p=>p.sets):P.map(p=>legsIn(p,0));
+  const unit=set||g.setsToWin<=1?'Legs':'Sätze';
+  const rows=[['Average',z=>z.darts?(z.points/z.darts*3).toFixed(2):'–'],['Trebless Visits',z=>z.tl],['100+',z=>z.t100],['140+',z=>z.t140],['180er',z=>z.t180],
+    ['Höchstes Finish',z=>z.best||'–'],['100+ Finishes',z=>z.f100],...(g.dout?[['Doppelquote',z=>z.att?`${z.co}/${z.att} <small>(${Math.round(z.co/z.att*100)} %)</small>`:'–']]:[])];
+  const ph=p=>{const f=photoOf(p.id);return f?`<img class="tvph" src="${f}" alt="">`:`<div class="tvph tvini">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div>`};
+  const title=`<div class="tvt"><b>${set?'Satz '+set+' Statistik':'Match-Statistik'}</b><span>${g.start} ${g.dout?'Double Out':'Single Out'}</span></div>`;
+  if(P.length===2){const [a,b]=P;
+    return `<div class="tv">${title}
+    <div class="tvh"><div style="--pc:${colorOf(a.id)}">${ph(a)}<b>${esc(a.name)}</b></div><div class="tvsc"><b>${score[0]}-${score[1]}</b><span>${unit}</span></div><div style="--pc:${colorOf(b.id)}">${ph(b)}<b>${esc(b.name)}</b></div></div>
+    ${rows.map(([l,f])=>`<div class="tvr"><b>${f(S[0])}</b><span>${l}</span><b>${f(S[1])}</b></div>`).join('')}</div>`}
+  return `<div class="tv">${title}<div class="scroll"><table class="tvm"><thead><tr><th></th>${P.map((p,i)=>`<th style="--pc:${colorOf(p.id)}">${ph(p)}<b>${esc(p.name)}</b><em>${score[i]} ${score[i]===1?unit.replace(/s$/,'').replace('Sätze','Satz'):unit}</em></th>`).join('')}</tr></thead>
+    <tbody>${rows.map(([l,f])=>`<tr><td>${l}</td>${S.map(z=>`<td>${f(z)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
 }
 
 /* ---- KI-Gegner im 501-Modus: wirft selbst und passt seine Stärke laufend an den Average des Menschen an ---- */
